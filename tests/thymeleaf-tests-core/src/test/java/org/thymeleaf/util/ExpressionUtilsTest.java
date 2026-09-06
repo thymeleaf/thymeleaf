@@ -218,6 +218,28 @@ public final class ExpressionUtilsTest {
     }
 
     @Test
+    public void arrayTypeAllowedTest() {
+        // Arrays are forbidden if their component type is, both in binary and in source form
+        Assertions.assertFalse(!isTypeForbidden("[Ljava.lang.Runtime;"));
+        Assertions.assertFalse(!isTypeForbidden("[[Ljava.lang.Runtime;"));
+        Assertions.assertFalse(!isTypeForbidden("java.lang.Runtime[]"));
+        Assertions.assertFalse(!isTypeForbidden("java.lang.Runtime[][]"));
+        Assertions.assertFalse(!isTypeForbidden("[Lorg.springframework.X;"));
+        Assertions.assertTrue(!isTypeForbidden("[Ljava.lang.String;"));
+        Assertions.assertTrue(!isTypeForbidden("java.lang.String[][]"));
+        Assertions.assertTrue(!isTypeForbidden("[Lcom.whatever.X;"));
+        Assertions.assertTrue(!isTypeForbidden("[Ljava.time.X;"));
+        // Primitive arrays
+        Assertions.assertTrue(!isTypeForbidden("[I"));
+        Assertions.assertTrue(!isTypeForbidden("[[J"));
+        Assertions.assertTrue(!isTypeForbidden("int[]"));
+        // Short names must not cause errors
+        Assertions.assertTrue(!isTypeForbidden("jav"));
+        Assertions.assertTrue(!isTypeForbidden("[Ljav;"));
+        Assertions.assertTrue(!isTypeForbidden("["));
+    }
+
+    @Test
     public void memberAllowedForTypeTest() {
         Assertions.assertTrue(!isMemberForbiddenForInstanceOfType(TemplateEngine.class, "someMethod"));
         Assertions.assertTrue(!isMemberForbiddenForInstanceOfType(createTestProxy().getClass(), "someMethod"));

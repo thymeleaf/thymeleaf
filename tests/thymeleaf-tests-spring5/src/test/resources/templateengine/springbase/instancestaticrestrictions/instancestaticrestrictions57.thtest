@@ -1,0 +1,12 @@
+%TEMPLATE_MODE TEXT
+# ------------------------------------------------------------
+# In RESTRICTED execution mode (here, TEXT template mode) #conversions only permits a positive allowlist of
+# value-type conversion targets. A class that is NOT in the blocklist (e.g. a third-party library that merely
+# happens to be on the classpath) is therefore still rejected, so no unenumerated gadget can be reached. The
+# target class need not even exist: the check happens before the class is loaded.
+# ------------------------------------------------------------
+%INPUT
+[[${#conversions.convert('x','com.mchange.v2.c3p0.WrapperConnectionPoolDataSource')}]]
+# ------------------------------------------------------------
+%EXCEPTION org.thymeleaf.exceptions.TemplateProcessingException
+%EXCEPTION_MESSAGE_PATTERN (.*)\Qin a restricted expression execution context\E(.*)

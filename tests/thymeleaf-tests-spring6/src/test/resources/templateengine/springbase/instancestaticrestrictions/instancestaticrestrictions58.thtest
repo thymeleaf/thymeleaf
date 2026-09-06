@@ -1,0 +1,9 @@
+%TEMPLATE_MODE TEXT
+# ------------------------------------------------------------
+# A blocklisted gadget type is likewise rejected in RESTRICTED mode, as it is not in the allowlist.
+# ------------------------------------------------------------
+%INPUT
+[[${#conversions.convert('x','java.io.FileOutputStream')}]]
+# ------------------------------------------------------------
+%EXCEPTION org.thymeleaf.exceptions.TemplateProcessingException
+%EXCEPTION_MESSAGE_PATTERN (.*)\Qin a restricted expression execution context\E(.*)

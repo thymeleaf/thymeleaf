@@ -1,0 +1,10 @@
+%TEMPLATE_MODE TEXT
+# ------------------------------------------------------------
+# Legitimate value-type conversion targets (here java.lang.String) remain available in RESTRICTED mode, so
+# formatting/conversion in TEXT/JAVASCRIPT/CSS templates keeps working.
+# ------------------------------------------------------------
+%INPUT
+[[${#conversions.convert('Hello','String')}]]
+# ------------------------------------------------------------
+%OUTPUT
+Hello
