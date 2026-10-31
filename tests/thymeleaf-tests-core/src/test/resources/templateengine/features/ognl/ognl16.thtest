@@ -1,0 +1,10 @@
+%TEMPLATE_MODE HTML
+# ------------------------------------------------------------
+%CONTEXT
+name = 'v'
+# ------------------------------------------------------------
+%INPUT
+<p th:utext="${getVariable('na' + 'me')}">..</p>
+# ------------------------------------------------------------
+%EXCEPTION org.thymeleaf.exceptions.TemplateProcessingException
+%EXCEPTION_MESSAGE_PATTERN (.*)\Qof the context object is forbidden in this context\E(.*)

@@ -1,0 +1,10 @@
+%TEMPLATE_MODE HTML
+# ------------------------------------------------------------
+%CONTEXT
+name = 'v'
+# ------------------------------------------------------------
+%INPUT
+<div th:insert="~{ :: ${getConfiguration() != null} }">..</div>
+# ------------------------------------------------------------
+%EXCEPTION org.thymeleaf.exceptions.TemplateProcessingException
+%EXCEPTION_MESSAGE_PATTERN (.*)\Qof the context object is forbidden in this context\E(.*)

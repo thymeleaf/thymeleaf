@@ -1,0 +1,16 @@
+%TEMPLATE_MODE HTML
+# ------------------------------------------------------------
+%CONTEXT
+name = 'v'
+# ------------------------------------------------------------
+%INPUT
+<p th:utext="${name}">..</p>
+<p th:utext="*{name}">..</p>
+<p th:text="${getVariable('name')}">..</p>
+<p th:text="${#ctx.getVariable('name')} + ' ' + ${#ctx.getLocale() != null}">..</p>
+# ------------------------------------------------------------
+%OUTPUT
+<p>v</p>
+<p>v</p>
+<p>v</p>
+<p>v true</p>
