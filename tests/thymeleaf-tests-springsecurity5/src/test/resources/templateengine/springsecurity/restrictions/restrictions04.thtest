@@ -1,0 +1,11 @@
+%EXTENDS restrictions.common
+# ------------------------------------------------------------
+%INPUT
+<p th:text="${#authorization.getContext().containsVariable('one')}">..</p>
+<p th:text="${#authorization.context.getVariable('one')}">..</p>
+<p th:utext="${#authorization.expression('isAuthenticated()')}">..</p>
+# ------------------------------------------------------------
+%OUTPUT
+<p>true</p>
+<p>One</p>
+<p>true</p>

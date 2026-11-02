@@ -1,0 +1,6 @@
+%EXTENDS ../springsecurity.common
+# ------------------------------------------------------------
+%CONTEXT
+j_username = 'bob'
+j_password = 'demo'
+one = 'One'

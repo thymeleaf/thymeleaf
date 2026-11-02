@@ -1,0 +1,8 @@
+%EXTENDS restrictions.common
+# ------------------------------------------------------------
+%INPUT
+<p th:text="${#authorization.getContext().containsVariable('one')}">..</p>
+<p th:utext="${#authorization.getContext().containsVariable('one')}">..</p>
+# ------------------------------------------------------------
+%EXCEPTION org.thymeleaf.exceptions.TemplateProcessingException
+%EXCEPTION_MESSAGE_PATTERN (.*)\Qof the context object is forbidden in this context\E(.*)
