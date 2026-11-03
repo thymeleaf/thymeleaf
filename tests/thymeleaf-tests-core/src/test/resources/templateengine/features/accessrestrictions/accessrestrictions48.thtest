@@ -1,0 +1,10 @@
+%TEMPLATE_MODE XML
+# ------------------------------------------------------------
+%CONTEXT
+param.p = 'value'
+# ------------------------------------------------------------
+%INPUT
+<a><![CDATA[ [(@{a(p=${param.p[0]})})] ]]></a>
+# ------------------------------------------------------------
+%EXCEPTION org.thymeleaf.exceptions.TemplateProcessingException
+%EXCEPTION_MESSAGE_PATTERN (.*)\Qforbidden in this context\E(.*)

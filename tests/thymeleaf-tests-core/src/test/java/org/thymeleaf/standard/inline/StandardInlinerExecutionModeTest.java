@@ -144,6 +144,41 @@ public class StandardInlinerExecutionModeTest {
 
 
     @Test
+    public void testLinkParameters() {
+        final String link = "@{a(p=" + EXP + ")}";
+        final String okLink = "@{a(p=" + OK_EXP + ")}";
+        final String[][] restricted = {
+                { "HTML", "<p>[(L)]</p>" }, { "HTML", "<!-- [(L)] -->" }, { "HTML", "<div><![CDATA[ [(L)] ]]></div>" },
+                { "XML", "<a>[(L)]</a>" }, { "XML", "<a><!-- [(L)] --></a>" }, { "XML", "<a><![CDATA[ [(L)] ]]></a>" },
+                { "TEXT", "a [[L]] b" }, { "TEXT", "a [(L)] b" },
+                { "JAVASCRIPT", "var a = '[(L)]';" }, { "CSS", "a { b: '[(L)]'; }" } };
+        for (final String[] c : restricted) {
+            final TemplateMode templateMode = TemplateMode.valueOf(c[0]);
+            final String template = c[1].replace("L", link);
+            for (final TemplateEngine templateEngine : templateEngines()) {
+                final Exception e = Assertions.assertThrows(Exception.class, () ->
+                        process(templateEngine, templateMode, template));
+                Throwable t = e;
+                while (t != null && (t.getMessage() == null || !t.getMessage().contains("is forbidden in this context"))) {
+                    t = t.getCause();
+                }
+                Assertions.assertNotNull(t, "Expected a restricted mode error for " + template + ", but got: " + e);
+                Assertions.assertEquals(c[1].replace("[[L]]", "a?p=aabb").replace("[(L)]", "a?p=aabb"),
+                        process(templateEngine, templateMode, c[1].replace("L", okLink)));
+            }
+        }
+        final String[][] notRestricted = {
+                { "HTML", "<p>[[L]]</p>" }, { "HTML", "<!-- [[L]] -->" }, { "XML", "<a>[[L]]</a>" } };
+        for (final String[] c : notRestricted) {
+            for (final TemplateEngine templateEngine : templateEngines()) {
+                Assertions.assertEquals(c[1].replace("[[L]]", "a?p=true"),
+                        process(templateEngine, TemplateMode.valueOf(c[0]), c[1].replace("L", link)));
+            }
+        }
+    }
+
+
+    @Test
     public void testJavaScriptAndCSS() {
         assertNotRestricted(TemplateMode.JAVASCRIPT, "var a = [[X]];");
         assertRestricted(TemplateMode.JAVASCRIPT, "var a = [(X)];");
