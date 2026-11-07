@@ -1,0 +1,21 @@
+%TEMPLATE_MODE HTML
+# ------------------------------------------------------------
+%CONTEXT
+value = '1 < 2 > 0 `t` ${v} {w}'
+map = #{ '<k>' : '`${k}`' }
+# ------------------------------------------------------------
+%INPUT
+<script type="text/javascript" th:inline="javascript">
+    var a = [[${value}]];
+    var b = /*[[${value}]]*/ 'b';
+    var c = `c [[${value}]]`;
+    var d = [[${map}]];
+</script>
+# ------------------------------------------------------------
+%OUTPUT
+<script type="text/javascript">
+    var a = "1 \\u003C 2 \\u003E 0 \\u0060t\\u0060 \\u0024{v} {w}";
+    var b = "1 \\u003C 2 \\u003E 0 \\u0060t\\u0060 \\u0024{v} {w}";
+    var c = `c "1 \\u003C 2 \\u003E 0 \\u0060t\\u0060 \\u0024{v} {w}"`;
+    var d = {"\\u003Ck\\u003E":"\\u0060\\u0024{k}\\u0060"};
+</script>
