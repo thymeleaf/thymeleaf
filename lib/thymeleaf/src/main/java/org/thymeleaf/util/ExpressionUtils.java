@@ -60,6 +60,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.TimeZone;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicIntegerArray;
@@ -326,6 +327,7 @@ public final class ExpressionUtils {
     private static final Map<Class<?>,Set<String>> ALLOWED_MEMBER_CALLS_BY_TYPE;
     private static final Map<Class<?>,Set<String>> BLOCKED_MEMBER_CALLS_BY_TYPE;
     private static final Set<Class<?>> BLOCKED_RETURN_TYPES;
+    private static final int MAX_CACHED_MEMBER_RESULTS_PER_TYPE = 256;
     private static final ClassValue<MemberCallRules> MEMBER_CALL_RULES =
             new ClassValue<MemberCallRules>() {
                 @Override
@@ -555,12 +557,16 @@ public final class ExpressionUtils {
 
 
     static boolean isMemberForbiddenForInstanceOfType(final Class<?> type, final String memberName) {
-
         Validate.notNull(type, "Type cannot be null");
+        return MEMBER_CALL_RULES.get(type).isMemberForbidden(memberName);
+    }
+
+
+    private static boolean computeMemberForbiddenForInstanceOfType(
+            final Class<?> type, final MemberCallRules rules, final String memberName) {
 
         final String typeName = type.getName();
 
-        final MemberCallRules rules = MEMBER_CALL_RULES.get(type);
         if (rules.isForbidden(memberName)) {
             return true;
         }
@@ -812,6 +818,8 @@ public final class ExpressionUtils {
         private final boolean serverType;
         private final Set<String> servletApiMethods;
         private final Class<?> type;
+        // Results are cached per member name, up to a limit (member names come from template code)
+        private final ConcurrentHashMap<String,Boolean> results = new ConcurrentHashMap<>();
 
         MemberCallRules(final Class<?> type) {
 
@@ -865,6 +873,18 @@ public final class ExpressionUtils {
             }
             this.servletApiMethods = servletApiMethods;
 
+        }
+
+        boolean isMemberForbidden(final String memberName) {
+            final Boolean cached = this.results.get(memberName);
+            if (cached != null) {
+                return cached.booleanValue();
+            }
+            final boolean result = computeMemberForbiddenForInstanceOfType(this.type, this, memberName);
+            if (this.results.size() < MAX_CACHED_MEMBER_RESULTS_PER_TYPE) {
+                this.results.put(memberName, Boolean.valueOf(result));
+            }
+            return result;
         }
 
         boolean isForbidden(final String memberName) {
