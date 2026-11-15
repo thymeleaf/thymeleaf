@@ -20,8 +20,13 @@
 
 package org.thymeleaf.util;
 
+import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Method;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Proxy;
+import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
+import java.lang.reflect.WildcardType;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
@@ -221,7 +226,7 @@ public final class ExpressionUtils {
     private static final Set<Class<?>> BLOCKED_MEMBER_CALL_JAVA_SUPERS;
 
     // Web servers and application servers, including the adapters of embedded servers
-    private static final Set<String> RESTRICTED_BLOCKED_MEMBER_CALL_PACKAGE_NAME_PREFIXES =
+    private static final Set<String> SERVER_PACKAGE_NAME_PREFIXES =
             new HashSet<>(Arrays.asList(
                     "com.caucho.", "com.ibm.websphere.", "com.ibm.ws.", "com.ibm.wsspi.", "com.sun.enterprise.",
                     "fish.payara.", "io.helidon.", "io.netty.", "io.openliberty.", "io.undertow.",
@@ -301,6 +306,89 @@ public final class ExpressionUtils {
     private static final Set<String> RESTRICTED_ATTRIBUTE_MAP_VARIABLE_NAMES =
             new HashSet<>(Arrays.asList("session", "application"));
 
+    // Types whose instances only allow calls to the listed methods (plus methods of the allowed interfaces)
+    private static final Map<String,Set<String>> ALLOWED_MEMBER_CALLS_BY_TYPE_NAME;
+    // Types whose instances do not allow calls to the listed methods
+    private static final Map<String,Set<String>> BLOCKED_MEMBER_CALLS_BY_TYPE_NAME;
+    // Methods returning (also as array or type argument) one of these types cannot be called
+    private static final Set<String> BLOCKED_RETURN_TYPE_NAMES =
+            new HashSet<>(Arrays.asList(
+                    "java.io.File", "java.io.InputStream", "java.io.OutputStream", "java.io.RandomAccessFile",
+                    "java.io.Reader", "java.io.Writer",
+                    "java.lang.ClassLoader",
+                    "java.nio.channels.Channel", "java.nio.file.FileSystem", "java.nio.file.Path",
+                    "javax.xml.transform.Result", "javax.xml.transform.Source",
+                    "org.springframework.beans.factory.BeanFactory",
+                    "org.springframework.context.ApplicationContext",
+                    "org.springframework.core.io.Resource",
+                    "org.springframework.core.io.ResourceLoader",
+                    "org.xml.sax.InputSource"));
+    private static final Map<Class<?>,Set<String>> ALLOWED_MEMBER_CALLS_BY_TYPE;
+    private static final Map<Class<?>,Set<String>> BLOCKED_MEMBER_CALLS_BY_TYPE;
+    private static final Set<Class<?>> BLOCKED_RETURN_TYPES;
+    private static final ClassValue<MemberCallRules> MEMBER_CALL_RULES =
+            new ClassValue<MemberCallRules>() {
+                @Override
+                protected MemberCallRules computeValue(final Class<?> type) {
+                    return new MemberCallRules(type);
+                }
+            };
+
+    static {
+        final Set<String> jacksonMapperMethods =
+                new HashSet<>(Arrays.asList(
+                        "writeValueAsString", "writeValueAsBytes", "valueToTree", "writer", "writerFor",
+                        "writerWithDefaultPrettyPrinter", "writerWithView"));
+        final Set<String> jacksonWriterMethods =
+                new HashSet<>(Arrays.asList(
+                        "writeValueAsString", "writeValueAsBytes", "forType", "withDefaultPrettyPrinter", "withView"));
+        final Map<String,Set<String>> allowed = new HashMap<>();
+        allowed.put("org.springframework.core.env.Environment",
+                new HashSet<>(Arrays.asList(
+                        "getProperty", "getRequiredProperty", "containsProperty", "resolvePlaceholders",
+                        "resolveRequiredPlaceholders", "getActiveProfiles", "getDefaultProfiles", "acceptsProfiles",
+                        "matchesProfiles")));
+        allowed.put("com.fasterxml.jackson.databind.ObjectMapper", jacksonMapperMethods);
+        allowed.put("com.fasterxml.jackson.databind.ObjectWriter", jacksonWriterMethods);
+        allowed.put("com.fasterxml.jackson.databind.ObjectReader", Collections.emptySet());
+        allowed.put("tools.jackson.databind.ObjectMapper", jacksonMapperMethods);
+        allowed.put("tools.jackson.databind.ObjectWriter", jacksonWriterMethods);
+        allowed.put("tools.jackson.databind.ObjectReader", Collections.emptySet());
+        final Set<String> servletContextMethods =
+                new HashSet<>(Arrays.asList(
+                        "getAttribute", "getAttributeNames", "getContextPath", "getEffectiveMajorVersion",
+                        "getEffectiveMinorVersion", "getInitParameter", "getInitParameterNames", "getMajorVersion",
+                        "getMimeType", "getMinorVersion", "getRequestCharacterEncoding", "getResponseCharacterEncoding",
+                        "getServerInfo", "getServletContextName", "getSessionTimeout", "getVirtualServerName"));
+        allowed.put("jakarta.servlet.ServletContext", servletContextMethods);
+        allowed.put("javax.servlet.ServletContext", servletContextMethods);
+        ALLOWED_MEMBER_CALLS_BY_TYPE_NAME = Collections.unmodifiableMap(allowed);
+        final Map<String,Set<String>> blocked = new HashMap<>();
+        blocked.put("org.thymeleaf.web.IWebApplication",
+                new HashSet<>(Arrays.asList("getResourceAsStream", "resourceExists")));
+        final Set<String> requestMethods =
+                new HashSet<>(Arrays.asList(
+                        "authenticate", "changeSessionId", "getInputStream", "getPart", "getParts", "getReader",
+                        "getRequestDispatcher", "login", "logout", "removeAttribute", "setAttribute",
+                        "setCharacterEncoding", "startAsync", "upgrade"));
+        final Set<String> responseMethods =
+                new HashSet<>(Arrays.asList(
+                        "addCookie", "addDateHeader", "addHeader", "addIntHeader", "flushBuffer", "getOutputStream",
+                        "getWriter", "reset", "resetBuffer", "sendError", "sendRedirect", "setBufferSize",
+                        "setCharacterEncoding", "setContentLength", "setContentLengthLong", "setContentType",
+                        "setDateHeader", "setHeader", "setIntHeader", "setLocale", "setStatus", "setTrailerFields"));
+        final Set<String> sessionMethods =
+                new HashSet<>(Arrays.asList(
+                        "invalidate", "putValue", "removeAttribute", "removeValue", "setAttribute",
+                        "setMaxInactiveInterval"));
+        for (final String servletPackage : new String[] { "jakarta.servlet.", "javax.servlet." }) {
+            blocked.put(servletPackage + "ServletRequest", requestMethods);
+            blocked.put(servletPackage + "ServletResponse", responseMethods);
+            blocked.put(servletPackage + "http.HttpSession", sessionMethods);
+        }
+        BLOCKED_MEMBER_CALLS_BY_TYPE_NAME = Collections.unmodifiableMap(blocked);
+    }
+
     private static final Set<String> ALLOWED_CLASS_METHODS =
             new HashSet<>(Arrays.asList(
                     "getName", "getSimpleName", "isAssignableFrom", "isInstance",
@@ -314,6 +402,18 @@ public final class ExpressionUtils {
         ALLOWED_JAVA_SUPERS_NAMES = ALLOWED_JAVA_SUPERS.stream().map(Class::getName).collect(Collectors.toSet());
         BLOCKED_MEMBER_CALL_JAVA_SUPERS = loadAvailableClasses(BLOCKED_MEMBER_CALL_JAVA_SUPERS_NAMES);
         RESTRICTED_BLOCKED_MEMBER_CALL_JAVA_SUPERS = loadAvailableClasses(RESTRICTED_BLOCKED_MEMBER_CALL_JAVA_SUPERS_NAMES);
+        ALLOWED_MEMBER_CALLS_BY_TYPE = loadAvailableClasses(ALLOWED_MEMBER_CALLS_BY_TYPE_NAME);
+        BLOCKED_MEMBER_CALLS_BY_TYPE = loadAvailableClasses(BLOCKED_MEMBER_CALLS_BY_TYPE_NAME);
+        BLOCKED_RETURN_TYPES = loadAvailableClasses(BLOCKED_RETURN_TYPE_NAMES);
+    }
+
+
+    private static Map<Class<?>,Set<String>> loadAvailableClasses(final Map<String,Set<String>> classNames) {
+        final Map<Class<?>,Set<String>> result = new HashMap<>();
+        for (final Class<?> type : loadAvailableClasses(classNames.keySet())) {
+            result.put(type, classNames.get(type.getName()));
+        }
+        return Collections.unmodifiableMap(result);
     }
 
 
@@ -415,7 +515,8 @@ public final class ExpressionUtils {
         if (isTypeBlockedForAllPurposes(typeName)) {
             return true;
         }
-        return BLOCKED_TYPE_REFERENCE_PACKAGE_NAME_PREFIXES.stream().anyMatch(typeName::startsWith);
+        return BLOCKED_TYPE_REFERENCE_PACKAGE_NAME_PREFIXES.stream().anyMatch(typeName::startsWith)
+                || SERVER_PACKAGE_NAME_PREFIXES.stream().anyMatch(typeName::startsWith);
     }
 
 
@@ -458,6 +559,11 @@ public final class ExpressionUtils {
         Validate.notNull(type, "Type cannot be null");
 
         final String typeName = type.getName();
+
+        final MemberCallRules rules = MEMBER_CALL_RULES.get(type);
+        if (rules.isForbidden(memberName)) {
+            return true;
+        }
 
         if (!isTypeBlockedForAllPurposes(typeName) && !isTypeBlockedForMemberCalls(type)) {
             return false;
@@ -571,7 +677,7 @@ public final class ExpressionUtils {
                 continue;
             }
             final String typeName = current.getName();
-            if (RESTRICTED_BLOCKED_MEMBER_CALL_PACKAGE_NAME_PREFIXES.stream().anyMatch(typeName::startsWith)) {
+            if (SERVER_PACKAGE_NAME_PREFIXES.stream().anyMatch(typeName::startsWith)) {
                 return true;
             }
             if (current.getSuperclass() != null) {
@@ -626,6 +732,153 @@ public final class ExpressionUtils {
                 "are reserved to web servers, web frameworks and libraries, cannot be accessed in preprocessing and " +
                 "unescaped expressions, in TEXT template mode, in fragment insertion specifications and " +
                 "in some specific attribute processors.";
+    }
+
+
+    private static boolean isDeclaredInAllowedSuper(final Class<?> type, final String memberName) {
+        return ALLOWED_JAVA_SUPERS.stream()
+                .filter(i -> i.isAssignableFrom(type))
+                .anyMatch(i -> Arrays.stream(i.getDeclaredMethods()).anyMatch(m -> memberName.equals(m.getName())));
+    }
+
+
+    private static Set<Class<?>> allSupertypes(final Class<?> type) {
+        final Set<Class<?>> supertypes = new LinkedHashSet<>();
+        final Deque<Class<?>> pending = new ArrayDeque<>();
+        pending.add(type);
+        while (!pending.isEmpty()) {
+            final Class<?> current = pending.poll();
+            if (!supertypes.add(current)) {
+                continue;
+            }
+            if (current.getSuperclass() != null) {
+                pending.add(current.getSuperclass());
+            }
+            pending.addAll(Arrays.asList(current.getInterfaces()));
+        }
+        return supertypes;
+    }
+
+
+    private static boolean referencesBlockedReturnType(final Type type, final int depth) {
+        if (depth > 5 || type == null) {
+            return false;
+        }
+        if (type instanceof Class<?>) {
+            Class<?> component = (Class<?>) type;
+            while (component.isArray()) {
+                component = component.getComponentType();
+            }
+            final Class<?> c = component;
+            return BLOCKED_RETURN_TYPES.stream().anyMatch(t -> t.isAssignableFrom(c));
+        }
+        if (type instanceof ParameterizedType) {
+            if (referencesBlockedReturnType(((ParameterizedType) type).getRawType(), depth + 1)) {
+                return true;
+            }
+            for (final Type argument : ((ParameterizedType) type).getActualTypeArguments()) {
+                if (referencesBlockedReturnType(argument, depth + 1)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (type instanceof GenericArrayType) {
+            return referencesBlockedReturnType(((GenericArrayType) type).getGenericComponentType(), depth + 1);
+        }
+        if (type instanceof WildcardType) {
+            for (final Type bound : ((WildcardType) type).getUpperBounds()) {
+                if (referencesBlockedReturnType(bound, depth + 1)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (type instanceof TypeVariable<?>) {
+            for (final Type bound : ((TypeVariable<?>) type).getBounds()) {
+                if (referencesBlockedReturnType(bound, depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+
+    private static final class MemberCallRules {
+
+        private final Set<String> allowedOnly;
+        private final Set<String> blocked;
+        private final boolean serverType;
+        private final Set<String> servletApiMethods;
+        private final Class<?> type;
+
+        MemberCallRules(final Class<?> type) {
+
+            super();
+            this.type = type;
+
+            Set<String> allowedOnly = null;
+            for (final Map.Entry<Class<?>,Set<String>> entry : ALLOWED_MEMBER_CALLS_BY_TYPE.entrySet()) {
+                if (entry.getKey().isAssignableFrom(type)) {
+                    if (allowedOnly == null) {
+                        allowedOnly = new HashSet<>(entry.getValue());
+                    } else {
+                        allowedOnly.retainAll(entry.getValue());
+                    }
+                }
+            }
+            this.allowedOnly = allowedOnly;
+
+            final Set<String> blocked = new HashSet<>();
+            for (final Map.Entry<Class<?>,Set<String>> entry : BLOCKED_MEMBER_CALLS_BY_TYPE.entrySet()) {
+                if (entry.getKey().isAssignableFrom(type)) {
+                    blocked.addAll(entry.getValue());
+                }
+            }
+            for (final Method method : type.getMethods()) {
+                Type returnType;
+                try {
+                    returnType = method.getGenericReturnType();
+                } catch (final RuntimeException | LinkageError e) {
+                    returnType = method.getReturnType();
+                }
+                if (referencesBlockedReturnType(returnType, 0) || referencesBlockedReturnType(method.getReturnType(), 0)) {
+                    blocked.add(method.getName());
+                }
+            }
+            this.blocked = blocked;
+
+            final Set<Class<?>> supertypes = allSupertypes(type);
+            this.serverType =
+                    supertypes.stream().anyMatch(t -> SERVER_PACKAGE_NAME_PREFIXES.stream().anyMatch(t.getName()::startsWith));
+            final Set<String> servletApiMethods = new HashSet<>();
+            if (this.serverType) {
+                for (final Class<?> supertype : supertypes) {
+                    if (supertype.isInterface()
+                            && (supertype.getName().startsWith("jakarta.servlet.") || supertype.getName().startsWith("javax.servlet."))) {
+                        for (final Method method : supertype.getDeclaredMethods()) {
+                            servletApiMethods.add(method.getName());
+                        }
+                    }
+                }
+            }
+            this.servletApiMethods = servletApiMethods;
+
+        }
+
+        boolean isForbidden(final String memberName) {
+            if (this.blocked.contains(memberName)) {
+                return true;
+            }
+            if (this.allowedOnly != null && !this.allowedOnly.contains(memberName)
+                    && !isDeclaredInAllowedSuper(this.type, memberName)) {
+                return true;
+            }
+            return this.serverType && !this.servletApiMethods.contains(memberName)
+                    && !isDeclaredInAllowedSuper(this.type, memberName);
+        }
+
     }
 
 

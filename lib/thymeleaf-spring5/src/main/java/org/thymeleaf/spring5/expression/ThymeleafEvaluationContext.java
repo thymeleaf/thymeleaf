@@ -19,14 +19,20 @@
  */
 package org.thymeleaf.spring5.expression;
 
+import java.io.InputStream;
+import java.io.Reader;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 
 import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.context.ApplicationContext;
@@ -139,7 +145,7 @@ public final class ThymeleafEvaluationContext
                         null :
                         this.allowedClassOverridesForViews.stream().map(Class::getName).sorted().collect(Collectors.joining(",")));
 
-        this.setBeanResolver(new BeanFactoryResolver(applicationContext));
+        this.setBeanResolver(new ThymeleafBeanResolver(new BeanFactoryResolver(applicationContext)));
         if (conversionService != null) {
             this.setTypeConverter(new StandardTypeConverter(conversionService));
         }
@@ -292,6 +298,67 @@ public final class ThymeleafEvaluationContext
         }
         return super.getBeanResolver();
     }
+
+
+    // System properties (e.g. the "systemProperties" bean) are made available to expressions as a read-only copy
+    static final class ThymeleafBeanResolver implements BeanResolver {
+
+        private final BeanResolver beanResolver;
+
+        ThymeleafBeanResolver(final BeanResolver beanResolver) {
+            super();
+            this.beanResolver = beanResolver;
+        }
+
+        @Override
+        public Object resolve(final EvaluationContext context, final String beanName) throws AccessException {
+            final Object bean = this.beanResolver.resolve(context, beanName);
+            if (bean != null && bean == System.getProperties()) {
+                return new ReadOnlyProperties((Properties) bean);
+            }
+            return bean;
+        }
+
+    }
+
+
+    static final class ReadOnlyProperties extends Properties {
+
+        private static final long serialVersionUID = 1L;
+
+        ReadOnlyProperties(final Properties properties) {
+            super();
+            synchronized (properties) {
+                for (final Map.Entry<Object,Object> entry : properties.entrySet()) {
+                    super.put(entry.getKey(), entry.getValue());
+                }
+            }
+        }
+
+        private static UnsupportedOperationException readOnly() {
+            return new UnsupportedOperationException("System properties cannot be modified from expressions");
+        }
+
+        @Override public synchronized Object setProperty(final String key, final String value) { throw readOnly(); }
+        @Override public synchronized Object put(final Object key, final Object value) { throw readOnly(); }
+        @Override public synchronized void putAll(final Map<?,?> t) { throw readOnly(); }
+        @Override public synchronized Object remove(final Object key) { throw readOnly(); }
+        @Override public synchronized boolean remove(final Object key, final Object value) { throw readOnly(); }
+        @Override public synchronized void clear() { throw readOnly(); }
+        @Override public synchronized Object putIfAbsent(final Object key, final Object value) { throw readOnly(); }
+        @Override public synchronized Object replace(final Object key, final Object value) { throw readOnly(); }
+        @Override public synchronized boolean replace(final Object key, final Object oldValue, final Object newValue) { throw readOnly(); }
+        @Override public synchronized void replaceAll(final BiFunction<? super Object,? super Object,?> function) { throw readOnly(); }
+        @Override public synchronized Object compute(final Object key, final BiFunction<? super Object,? super Object,?> f) { throw readOnly(); }
+        @Override public synchronized Object computeIfAbsent(final Object key, final Function<? super Object,?> f) { throw readOnly(); }
+        @Override public synchronized Object computeIfPresent(final Object key, final BiFunction<? super Object,? super Object,?> f) { throw readOnly(); }
+        @Override public synchronized Object merge(final Object key, final Object value, final BiFunction<? super Object,? super Object,?> f) { throw readOnly(); }
+        @Override public synchronized void load(final Reader reader) { throw readOnly(); }
+        @Override public synchronized void load(final InputStream inStream) { throw readOnly(); }
+        @Override public synchronized void loadFromXML(final InputStream in) { throw readOnly(); }
+
+    }
+
 
 
     private static boolean isRestricted(final EvaluationContext context) {
