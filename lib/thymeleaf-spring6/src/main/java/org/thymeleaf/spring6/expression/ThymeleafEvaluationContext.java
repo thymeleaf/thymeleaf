@@ -476,7 +476,8 @@ public final class ThymeleafEvaluationContext
                             "is" + Character.toUpperCase(name.charAt(0)) + name.substring(1) :
                             "get" + Character.toUpperCase(name.charAt(0)) + name.substring(1);
 
-                if (isMemberForbidden(targetObject, methodEquiv)) {
+                if (isMemberForbidden(targetObject, methodEquiv)
+                        || (isPublicField(targetObject, name) && isMemberForbidden(targetObject, name))) {
                     throw new EvaluationException(
                             String.format(
                                     "Accessing member '%s' is forbidden for type '%s' in this expression context.",
@@ -492,6 +493,19 @@ public final class ThymeleafEvaluationContext
 
             return canRead;
 
+        }
+
+        // Properties can also be read from public fields, which are checked by their own names
+        private static boolean isPublicField(final Object target, final String name) {
+            if (target == null || target instanceof Class<?>) {
+                return false;
+            }
+            try {
+                target.getClass().getField(name);
+                return true;
+            } catch (final NoSuchFieldException | SecurityException e) {
+                return false;
+            }
         }
 
         private boolean isMemberForbidden(final Object target, final String memberName) {

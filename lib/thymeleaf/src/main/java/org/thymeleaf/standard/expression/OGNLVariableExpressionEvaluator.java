@@ -19,6 +19,7 @@
  */
 package org.thymeleaf.standard.expression;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Member;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -534,7 +535,7 @@ public final class OGNLVariableExpressionEvaluator
                                 "Accessing member '%s' is forbidden for type '%s' in this context.",
                                 member.getName(), target.getClass()));
             }
-            if (member instanceof Method) {
+            if (member instanceof Method || member instanceof Field) {
                 if (ExpressionUtils.isMemberForbidden(target, member.getName())) {
                     throw new TemplateProcessingException(
                             String.format(

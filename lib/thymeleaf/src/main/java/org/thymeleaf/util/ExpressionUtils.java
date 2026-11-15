@@ -20,6 +20,7 @@
 
 package org.thymeleaf.util;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
@@ -223,7 +224,72 @@ public final class ExpressionUtils {
                     "org.springframework.web.servlet.support.RequestContext",
                     // org.springframework.boot
                     "org.springframework.boot.web.server.WebServer",
-                    "org.springframework.boot.web.server.WebServerFactory"));
+                    "org.springframework.boot.web.server.WebServerFactory",
+                    // application events
+                    "org.springframework.context.ApplicationEventPublisher",
+                    "org.springframework.context.event.ApplicationEventMulticaster",
+                    // data access and transactions
+                    "java.sql.Connection",
+                    "java.sql.Statement",
+                    "javax.sql.DataSource",
+                    "jakarta.persistence.EntityManager",
+                    "jakarta.persistence.EntityManagerFactory",
+                    "javax.persistence.EntityManager",
+                    "javax.persistence.EntityManagerFactory",
+                    "org.hibernate.SessionFactory",
+                    "org.hibernate.SharedSessionContract",
+                    "io.r2dbc.spi.ConnectionFactory",
+                    "com.mongodb.client.MongoClient",
+                    "com.mongodb.reactivestreams.client.MongoClient",
+                    "org.springframework.jdbc.core.JdbcOperations",
+                    "org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations",
+                    "org.springframework.jdbc.core.simple.JdbcClient",
+                    "org.springframework.r2dbc.core.DatabaseClient",
+                    "org.springframework.transaction.TransactionManager",
+                    "org.springframework.transaction.reactive.TransactionalOperator",
+                    "org.springframework.transaction.support.TransactionOperations",
+                    "org.springframework.data.elasticsearch.core.ElasticsearchOperations",
+                    "org.springframework.data.mongodb.core.MongoOperations",
+                    "org.springframework.data.mongodb.core.ReactiveMongoOperations",
+                    "org.springframework.data.redis.connection.ReactiveRedisConnectionFactory",
+                    "org.springframework.data.redis.connection.RedisConnectionFactory",
+                    "org.springframework.data.redis.core.ReactiveRedisOperations",
+                    "org.springframework.data.redis.core.RedisOperations",
+                    // outbound HTTP, messaging, mail, caches, sessions, scheduling
+                    "org.springframework.web.client.RestClient",
+                    "org.springframework.web.client.RestOperations",
+                    "org.springframework.web.reactive.function.client.WebClient",
+                    "org.springframework.amqp.core.AmqpTemplate",
+                    "org.springframework.jms.core.JmsOperations",
+                    "org.springframework.kafka.core.KafkaOperations",
+                    "org.springframework.messaging.MessageChannel",
+                    "org.springframework.messaging.core.MessageSendingOperations",
+                    "org.springframework.mail.MailSender",
+                    "org.springframework.cache.Cache",
+                    "org.springframework.cache.CacheManager",
+                    "org.springframework.session.ReactiveSessionRepository",
+                    "org.springframework.session.SessionRepository",
+                    "org.quartz.Scheduler",
+                    "org.springframework.batch.core.launch.JobLauncher",
+                    "org.springframework.batch.core.launch.JobOperator",
+                    "org.springframework.batch.core.repository.JobRepository",
+                    // org.springframework.security
+                    "org.springframework.security.authentication.AuthenticationManager",
+                    "org.springframework.security.authentication.AuthenticationProvider",
+                    "org.springframework.security.authentication.ReactiveAuthenticationManager",
+                    "org.springframework.security.core.session.SessionRegistry",
+                    "org.springframework.security.core.userdetails.ReactiveUserDetailsService",
+                    "org.springframework.security.core.userdetails.UserDetailsPasswordService",
+                    "org.springframework.security.core.userdetails.UserDetailsService",
+                    "org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager",
+                    "org.springframework.security.oauth2.client.OAuth2AuthorizedClientService",
+                    "org.springframework.security.oauth2.client.ReactiveOAuth2AuthorizedClientService",
+                    "org.springframework.security.oauth2.client.registration.ClientRegistrationRepository",
+                    "org.springframework.security.oauth2.client.registration.ReactiveClientRegistrationRepository",
+                    "org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository",
+                    "org.springframework.security.web.authentication.rememberme.PersistentTokenRepository",
+                    "org.springframework.security.web.context.SecurityContextRepository",
+                    "org.springframework.security.web.server.context.ServerSecurityContextRepository"));
     private static final Set<Class<?>> BLOCKED_MEMBER_CALL_JAVA_SUPERS;
 
     // Web servers and application servers, including the adapters of embedded servers
@@ -311,7 +377,8 @@ public final class ExpressionUtils {
     private static final Map<String,Set<String>> ALLOWED_MEMBER_CALLS_BY_TYPE_NAME;
     // Types whose instances do not allow calls to the listed methods
     private static final Map<String,Set<String>> BLOCKED_MEMBER_CALLS_BY_TYPE_NAME;
-    // Methods returning (also as array or type argument) one of these types cannot be called
+    // Methods returning (also as array or type argument) one of these types cannot be called, nor public fields of these
+    // types read
     private static final Set<String> BLOCKED_RETURN_TYPE_NAMES =
             new HashSet<>(Arrays.asList(
                     "java.io.File", "java.io.InputStream", "java.io.OutputStream", "java.io.RandomAccessFile",
@@ -362,12 +429,28 @@ public final class ExpressionUtils {
                         "getEffectiveMinorVersion", "getInitParameter", "getInitParameterNames", "getMajorVersion",
                         "getMimeType", "getMinorVersion", "getRequestCharacterEncoding", "getResponseCharacterEncoding",
                         "getServerInfo", "getServletContextName", "getSessionTimeout", "getVirtualServerName"));
+        allowed.put("org.springframework.context.MessageSource", Collections.singleton("getMessage"));
         allowed.put("jakarta.servlet.ServletContext", servletContextMethods);
         allowed.put("javax.servlet.ServletContext", servletContextMethods);
         ALLOWED_MEMBER_CALLS_BY_TYPE_NAME = Collections.unmodifiableMap(allowed);
         final Map<String,Set<String>> blocked = new HashMap<>();
         blocked.put("org.thymeleaf.web.IWebApplication",
-                new HashSet<>(Arrays.asList("getResourceAsStream", "resourceExists")));
+                new HashSet<>(Arrays.asList("getResourceAsStream", "removeAttribute", "resourceExists", "setAttributeValue")));
+        blocked.put("org.thymeleaf.web.IWebSession", new HashSet<>(Arrays.asList("removeAttribute", "setAttributeValue")));
+        blocked.put("org.springframework.web.multipart.MultipartFile", Collections.singleton("transferTo"));
+        blocked.put("org.springframework.http.codec.multipart.Part", Collections.singleton("delete"));
+        blocked.put("org.springframework.http.codec.multipart.FilePart", new HashSet<>(Arrays.asList("delete", "transferTo")));
+        blocked.put("org.springframework.web.server.WebSession",
+                new HashSet<>(Arrays.asList("changeSessionId", "invalidate", "save", "setMaxIdleTime", "start")));
+        blocked.put("org.springframework.web.server.ServerWebExchange",
+                new HashSet<>(Arrays.asList("cleanupMultipart", "getFormData", "getMultipartData", "mutate")));
+        blocked.put("org.springframework.http.server.reactive.ServerHttpRequest",
+                new HashSet<>(Arrays.asList("getBody", "mutate")));
+        blocked.put("org.springframework.http.server.reactive.ServerHttpResponse",
+                new HashSet<>(Arrays.asList(
+                        "addCookie", "beforeCommit", "setComplete", "setRawStatusCode", "setStatusCode", "writeAndFlushWith",
+                        "writeWith")));
+        blocked.put("org.springframework.security.core.context.SecurityContext", Collections.singleton("setAuthentication"));
         final Set<String> requestMethods =
                 new HashSet<>(Arrays.asList(
                         "authenticate", "changeSessionId", "getInputStream", "getPart", "getParts", "getReader",
@@ -384,6 +467,7 @@ public final class ExpressionUtils {
                         "invalidate", "putValue", "removeAttribute", "removeValue", "setAttribute",
                         "setMaxInactiveInterval"));
         for (final String servletPackage : new String[] { "jakarta.servlet.", "javax.servlet." }) {
+            blocked.put(servletPackage + "http.Part", new HashSet<>(Arrays.asList("delete", "write")));
             blocked.put(servletPackage + "ServletRequest", requestMethods);
             blocked.put(servletPackage + "ServletResponse", responseMethods);
             blocked.put(servletPackage + "http.HttpSession", sessionMethods);
@@ -579,24 +663,30 @@ public final class ExpressionUtils {
             return true;
         }
 
-        if (!isTypeBlockedForAllPurposes(typeName) && !isTypeBlockedForMemberCalls(type)) {
+        final boolean blockedType = isTypeBlockedForMemberCalls(type);
+        if (!blockedType && !isTypeBlockedForAllPurposes(typeName)) {
             return false;
         }
 
-        // We know the package is blocked, so whether we can actually call methods or see fields of it depends
-        // on other checks like whether the class (inside the blocked package) is allowed, or whether the method
-        // is declared in an allowed package or interface. Also, enums, annotations and proxies are always allowed.
+        // We know the package or the type is blocked, so whether we can actually call methods or see fields of it
+        // depends on other checks like whether the class (inside the blocked package) is allowed, or whether the method
+        // is declared in an allowed package or interface. Also, enums, annotations and proxies in blocked packages are
+        // allowed, unless their type itself is blocked.
 
-        // Enums and annotations in blocked packages are OK
-        if (type.isEnum() || type.isAnnotation()) {
-            return false;
-        }
+        if (!blockedType) {
 
-        // We will allow methods to be called on JDK-proxied classes. These proxied
-        // classes are typically created under "jdk.proxyX" packages so calling methods
-        // on them would be forbidden by default if we didn't allow this explicitly.
-        if (Proxy.isProxyClass(type)) {
-            return false;
+            // Enums and annotations in blocked packages are OK
+            if (type.isEnum() || type.isAnnotation()) {
+                return false;
+            }
+
+            // We will allow methods to be called on JDK-proxied classes. These proxied
+            // classes are typically created under "jdk.proxyX" packages so calling methods
+            // on them would be forbidden by default if we didn't allow this explicitly.
+            if (Proxy.isProxyClass(type)) {
+                return false;
+            }
+
         }
 
         if (ALLOWED_JAVA_CLASSES.contains(type)) {
@@ -756,6 +846,13 @@ public final class ExpressionUtils {
     }
 
 
+    // Spring Boot's actuator and auto-configuration classes (including their configuration properties)
+    private static boolean isBootInternalTypeName(final String typeName) {
+        return typeName.startsWith("org.springframework.boot.")
+                && (typeName.startsWith("org.springframework.boot.actuate.") || typeName.contains(".autoconfigure."));
+    }
+
+
     private static Set<Class<?>> allSupertypes(final Class<?> type) {
         final Set<Class<?>> supertypes = new LinkedHashSet<>();
         final Deque<Class<?>> pending = new ArrayDeque<>();
@@ -824,6 +921,7 @@ public final class ExpressionUtils {
         private final Set<String> allowedOnly;
         private final Set<String> blocked;
         private final boolean serverType;
+        private final boolean bootInternal;
         private final Set<String> servletApiMethods;
         private final Class<?> type;
         // Results are cached per member name, up to a limit (member names come from template code)
@@ -863,7 +961,24 @@ public final class ExpressionUtils {
                     blocked.add(method.getName());
                 }
             }
+            for (final Field field : type.getFields()) {
+                Type fieldType;
+                try {
+                    fieldType = field.getGenericType();
+                } catch (final RuntimeException | LinkageError e) {
+                    fieldType = field.getType();
+                }
+                if (referencesBlockedReturnType(fieldType, 0) || referencesBlockedReturnType(field.getType(), 0)) {
+                    blocked.add(field.getName());
+                }
+            }
             this.blocked = blocked;
+
+            boolean bootInternal = false;
+            for (Class<?> c = type; c != null && !bootInternal; c = c.getSuperclass()) {
+                bootInternal = isBootInternalTypeName(c.getName());
+            }
+            this.bootInternal = bootInternal;
 
             final Set<Class<?>> supertypes = allSupertypes(type);
             this.serverType =
@@ -897,6 +1012,9 @@ public final class ExpressionUtils {
 
         boolean isForbidden(final String memberName) {
             if (this.blocked.contains(memberName)) {
+                return true;
+            }
+            if (this.bootInternal && !isDeclaredInAllowedSuper(this.type, memberName)) {
                 return true;
             }
             if (this.allowedOnly != null && !this.allowedOnly.contains(memberName)
