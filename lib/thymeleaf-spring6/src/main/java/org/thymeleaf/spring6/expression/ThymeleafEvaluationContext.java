@@ -299,6 +299,13 @@ public final class ThymeleafEvaluationContext
     }
 
 
+    private static boolean isRestricted(final EvaluationContext context) {
+        return !(context instanceof IThymeleafEvaluationContext)
+                || ((IThymeleafEvaluationContext) context).isVariableAccessRestricted();
+    }
+
+
+
     static final class ThymeleafEvaluationContextACLTypeLocator implements TypeLocator {
 
         private final TypeLocator typeLocator;
@@ -413,6 +420,12 @@ public final class ThymeleafEvaluationContext
                                     "Accessing member '%s' is forbidden for type '%s' in this expression context.",
                                     name, targetObject.getClass()));
                 }
+                if (ExpressionUtils.isMemberAccessForbiddenInRestrictedMode(targetObject) && isRestricted(context)) {
+                    throw new EvaluationException(
+                            String.format(
+                                    "Accessing member '%s' is forbidden for type '%s' in this context.",
+                                    name, targetObject.getClass()));
+                }
             }
 
             return canRead;
@@ -484,8 +497,9 @@ public final class ThymeleafEvaluationContext
                                     "Calling method '%s' is forbidden for type '%s' in this expression context.",
                                     name, targetObject.getClass()));
                 }
-                if (targetObject instanceof IContext) {
-                    checkContextMemberCallAllowed(context, name);
+                if (targetObject instanceof IContext
+                        || ExpressionUtils.isMemberAccessForbiddenInRestrictedMode(targetObject)) {
+                    checkMemberCallAllowed(context, targetObject, name);
                     // Resolved executors are cached in parsed expressions, which can be executed in different modes
                     return new ContextMethodExecutor(methodExecutor, name);
                 }
@@ -495,13 +509,18 @@ public final class ThymeleafEvaluationContext
 
         }
 
-        private static void checkContextMemberCallAllowed(final EvaluationContext context, final String name) {
-            if (!(context instanceof IThymeleafEvaluationContext)
-                    || ((IThymeleafEvaluationContext) context).isVariableAccessRestricted()) {
+        private static void checkMemberCallAllowed(final EvaluationContext context, final Object target, final String name) {
+            if (!isRestricted(context)) {
+                return;
+            }
+            if (target instanceof IContext) {
                 throw new EvaluationException(
                         String.format(
                                 "Calling method '%s' of the context object is forbidden in this context.", name));
             }
+            throw new EvaluationException(
+                    String.format(
+                            "Calling method '%s' is forbidden for type '%s' in this context.", name, target.getClass()));
         }
 
         private static final class ContextMethodExecutor implements MethodExecutor {
@@ -518,7 +537,7 @@ public final class ThymeleafEvaluationContext
             @Override
             public TypedValue execute(
                     final EvaluationContext context, final Object target, final Object... arguments) throws AccessException {
-                checkContextMemberCallAllowed(context, this.name);
+                checkMemberCallAllowed(context, target, this.name);
                 return this.methodExecutor.execute(context, target, arguments);
             }
 

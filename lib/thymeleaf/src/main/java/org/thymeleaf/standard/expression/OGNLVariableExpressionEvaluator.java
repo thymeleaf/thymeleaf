@@ -520,12 +520,19 @@ public final class OGNLVariableExpressionEvaluator
             if (!Modifier.isPublic(modifiers)) {
                 return false;
             }
-            if (target instanceof IContext
-                    && (!(context instanceof ThymeleafOGNLContext) || ((ThymeleafOGNLContext) context).restrictVariableAccess)) {
+            final boolean restricted =
+                    !(context instanceof ThymeleafOGNLContext) || ((ThymeleafOGNLContext) context).restrictVariableAccess;
+            if (target instanceof IContext && restricted) {
                 throw new TemplateProcessingException(
                         String.format(
                                 "Accessing member '%s' of the context object is forbidden in this context.",
                                 member.getName()));
+            }
+            if (restricted && ExpressionUtils.isMemberAccessForbiddenInRestrictedMode(target)) {
+                throw new TemplateProcessingException(
+                        String.format(
+                                "Accessing member '%s' is forbidden for type '%s' in this context.",
+                                member.getName(), target.getClass()));
             }
             if (member instanceof Method) {
                 if (ExpressionUtils.isMemberForbidden(target, member.getName())) {

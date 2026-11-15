@@ -215,6 +215,45 @@ public final class ExpressionUtils {
                     "org.springframework.boot.web.server.WebServerFactory"));
     private static final Set<Class<?>> BLOCKED_MEMBER_CALL_JAVA_SUPERS;
 
+    private static final Set<String> RESTRICTED_BLOCKED_MEMBER_CALL_PACKAGE_NAME_PREFIXES =
+            new HashSet<>(Arrays.asList(
+                    "io.netty.", "io.undertow.", "org.apache.catalina.", "org.apache.coyote.", "org.apache.tomcat.",
+                    "org.eclipse.jetty.", "org.xnio.", "reactor.netty."));
+    private static final Set<String> RESTRICTED_BLOCKED_MEMBER_CALL_JAVA_SUPERS_NAMES =
+            new HashSet<>(Arrays.asList(
+                    // jakarta.servlet, javax.servlet
+                    "jakarta.servlet.AsyncContext",
+                    "jakarta.servlet.RequestDispatcher",
+                    "jakarta.servlet.ServletContext",
+                    "jakarta.servlet.ServletRequest",
+                    "jakarta.servlet.ServletResponse",
+                    "jakarta.servlet.http.HttpSession",
+                    "jakarta.servlet.http.Part",
+                    "javax.servlet.AsyncContext",
+                    "javax.servlet.RequestDispatcher",
+                    "javax.servlet.ServletContext",
+                    "javax.servlet.ServletRequest",
+                    "javax.servlet.ServletResponse",
+                    "javax.servlet.http.HttpSession",
+                    "javax.servlet.http.Part",
+                    // org.thymeleaf
+                    "org.thymeleaf.web.IWebApplication",
+                    "org.thymeleaf.web.IWebExchange",
+                    "org.thymeleaf.web.IWebRequest",
+                    "org.thymeleaf.web.IWebSession",
+                    // org.springframework
+                    "org.springframework.beans.factory.config.Scope",
+                    "org.springframework.core.io.Resource",
+                    "org.springframework.http.server.reactive.ServerHttpRequest",
+                    "org.springframework.http.server.reactive.ServerHttpResponse",
+                    "org.springframework.web.context.request.WebRequest",
+                    "org.springframework.web.HttpRequestHandler",
+                    "org.springframework.web.context.request.async.WebAsyncManager",
+                    "org.springframework.web.method.HandlerMethod",
+                    "org.springframework.web.server.ServerWebExchange",
+                    "org.springframework.web.server.WebSession"));
+    private static final Set<Class<?>> RESTRICTED_BLOCKED_MEMBER_CALL_JAVA_SUPERS;
+
     private static final Set<String> ALLOWED_CLASS_METHODS =
             new HashSet<>(Arrays.asList(
                     "getName", "getSimpleName", "isAssignableFrom", "isInstance",
@@ -226,7 +265,13 @@ public final class ExpressionUtils {
     static {
         ALLOWED_JAVA_CLASS_NAMES = ALLOWED_JAVA_CLASSES.stream().map(Class::getName).collect(Collectors.toSet());
         ALLOWED_JAVA_SUPERS_NAMES = ALLOWED_JAVA_SUPERS.stream().map(Class::getName).collect(Collectors.toSet());
-        BLOCKED_MEMBER_CALL_JAVA_SUPERS = BLOCKED_MEMBER_CALL_JAVA_SUPERS_NAMES.stream().
+        BLOCKED_MEMBER_CALL_JAVA_SUPERS = loadAvailableClasses(BLOCKED_MEMBER_CALL_JAVA_SUPERS_NAMES);
+        RESTRICTED_BLOCKED_MEMBER_CALL_JAVA_SUPERS = loadAvailableClasses(RESTRICTED_BLOCKED_MEMBER_CALL_JAVA_SUPERS_NAMES);
+    }
+
+
+    private static Set<Class<?>> loadAvailableClasses(final Set<String> classNames) {
+        return classNames.stream().
                 map(className -> {
                     // Some of these classes can be present but not loadable (e.g. classes for Spring MVC or WebFlux
                     // views in applications that only include one of them), so loading errors are also tolerated.
@@ -425,6 +470,29 @@ public final class ExpressionUtils {
 
         return isMemberForbiddenForInstanceOfType(target.getClass(), normalizedMemberName);
 
+    }
+
+
+    /**
+     * <p>
+     *   Determines whether access to any members of the specified target is forbidden when expressions are
+     *   executed in restricted mode (i.e. with restricted variable access). This applies to objects that
+     *   are part of the web server or web framework infrastructure (requests, responses, sessions, application
+     *   contexts and others), and is checked in addition to {@link #isMemberForbidden(Object, String)}.
+     * </p>
+     *
+     * @param target the target object (can be null).
+     * @return whether access to members of the target is forbidden in restricted mode.
+     * @since 3.1.8
+     */
+    public static boolean isMemberAccessForbiddenInRestrictedMode(final Object target) {
+        if (target == null || target instanceof Class<?>) {
+            return false;
+        }
+        final Class<?> type = target.getClass();
+        final String typeName = type.getName();
+        return RESTRICTED_BLOCKED_MEMBER_CALL_PACKAGE_NAME_PREFIXES.stream().anyMatch(typeName::startsWith)
+                || RESTRICTED_BLOCKED_MEMBER_CALL_JAVA_SUPERS.stream().anyMatch(i -> i.isAssignableFrom(type));
     }
 
 
