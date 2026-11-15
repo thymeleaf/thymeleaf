@@ -78,19 +78,44 @@ can be verified at the [Thymeleaf Organization Repository][gpg-keys].
 
 Thymeleaf evaluates Standard Expressions (OGNL in non-Spring environments, SpEL in
 Spring environments) as an intrinsic part of template processing. To reduce the impact
-of certain classes of injection, Thymeleaf applies two mechanisms:
+of certain classes of injection, Thymeleaf applies three mechanisms:
 
 * A **general class-access denylist**, forbidding static use (instantiation, static
   method/field access) of most classes from Thymeleaf's, Spring's and Java/Jakarta's
   base infrastructure, plus a number of well-known third-party framework packages. This
   is explicitly **not an exhaustive filter**, but a helper that bans a set of the most
   obvious classes that could be misused.
+* A **member access restriction**, forbidding calls to the methods of a set of framework
+  infrastructure objects that expressions have no legitimate use for (such as the template
+  engine's configuration, application contexts and bean factories, Spring's conversion
+  services and type converters, expression parsers, view resolvers, web servers, data
+  sources and other data access, messaging, HTTP client and security services), including
+  some common application beans in Spring Boot applications, and to the methods
+  of request, response, session and servlet context objects that dispatch requests, read
+  request bodies, write responses or modify state. Thymeleaf's own expression utility
+  objects (such as `#conversions`, which is subject to its own rules) are not affected by
+  this restriction. This is also **not an exhaustive filter**.
 * A **restricted expression evaluation mode**, applied automatically in specific
   contexts (preprocessing `__...__`, unescaped output `th:utext`, `th:on*` event
   handlers, arbitrary-name attribute creation, template/fragment names and fragment
   parameters, URL bases, and all expressions in `TEXT` template mode), which additionally
   forbids object instantiation, static access, request-parameter access via `${param.*}`,
-  bean access via `@beanName`, and access to certain context-level utility objects.
+  bean access via `@beanName`, access to certain context-level utility objects, access to
+  variables and attributes whose names contain a dot (by convention reserved to web servers,
+  web frameworks and libraries), and access to the members of request, response, session
+  and servlet context objects and of the internal objects of a set of web servers and web
+  frameworks (this set is **not exhaustive** either).
+  These prohibitions apply to the expression syntax, to the objects that Thymeleaf itself makes
+  available to expressions (expression utility objects, the context, and the request, session and
+  application attribute namespaces, through which attributes with package-style names cannot be
+  accessed), and to the members of the types of objects listed above. They do not extend to every
+  object that the application or third-party components make available to templates under other
+  names.
+
+Objects that the application itself makes available to templates (for example, as model
+attributes) are not restricted beyond these rules: what can be done with their members is the
+responsibility of the application, which should not make infrastructure objects available to
+templates.
 
 ### These mechanisms are defense-in-depth, not a primary security boundary
 
@@ -136,6 +161,12 @@ reported bypasses in the expression evaluation security model as follows:
   into an expression sink- is an application-level vulnerability that Thymeleaf's
   documentation -and general web application best practices- explicitly instruct developers
   to prevent, and is outside Thymeleaf's control.
+
+* An item missing from a list that this policy describes as non-exhaustive (such as the
+  class denylist, the member access restriction or the set of web servers and web frameworks
+  whose internal objects are restricted), and the members of objects that the application
+  makes available to templates, are not by themselves a circumvention of these mechanisms.
+  Additions to those lists are handled as regular hardening.
 
 * An application that does **not** feed unvalidated external input into any
   expression-evaluation context is not exposed to this kind of bypasses, irrespective of the
