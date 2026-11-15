@@ -27,10 +27,13 @@ import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.sql.Time;
 import java.sql.Timestamp;
+import java.util.AbstractMap;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Currency;
 import java.util.Date;
 import java.util.Deque;
@@ -67,6 +70,8 @@ import java.util.concurrent.atomic.LongAccumulator;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+
+import org.thymeleaf.exceptions.TemplateProcessingException;
 
 public final class ExpressionUtils {
 
@@ -215,10 +220,17 @@ public final class ExpressionUtils {
                     "org.springframework.boot.web.server.WebServerFactory"));
     private static final Set<Class<?>> BLOCKED_MEMBER_CALL_JAVA_SUPERS;
 
+    // Web servers and application servers, including the adapters of embedded servers
     private static final Set<String> RESTRICTED_BLOCKED_MEMBER_CALL_PACKAGE_NAME_PREFIXES =
             new HashSet<>(Arrays.asList(
-                    "io.netty.", "io.undertow.", "org.apache.catalina.", "org.apache.coyote.", "org.apache.tomcat.",
-                    "org.eclipse.jetty.", "org.xnio.", "reactor.netty."));
+                    "com.caucho.", "com.ibm.websphere.", "com.ibm.ws.", "com.ibm.wsspi.", "com.sun.enterprise.",
+                    "fish.payara.", "io.helidon.", "io.netty.", "io.openliberty.", "io.undertow.",
+                    "org.apache.catalina.", "org.apache.coyote.", "org.apache.openejb.", "org.apache.tomcat.",
+                    "org.apache.tomee.", "org.eclipse.jetty.", "org.glassfish.", "org.jboss.",
+                    "org.springframework.boot.jetty.", "org.springframework.boot.reactor.netty.",
+                    "org.springframework.boot.tomcat.", "org.springframework.boot.undertow.",
+                    "org.springframework.boot.web.embedded.", "org.wildfly.", "org.xnio.",
+                    "reactor.netty.", "weblogic."));
     private static final Set<String> RESTRICTED_BLOCKED_MEMBER_CALL_JAVA_SUPERS_NAMES =
             new HashSet<>(Arrays.asList(
                     // jakarta.servlet, javax.servlet
@@ -251,8 +263,43 @@ public final class ExpressionUtils {
                     "org.springframework.web.context.request.async.WebAsyncManager",
                     "org.springframework.web.method.HandlerMethod",
                     "org.springframework.web.server.ServerWebExchange",
-                    "org.springframework.web.server.WebSession"));
+                    "org.springframework.web.server.WebSession",
+                    // other web frameworks
+                    "io.javalin.Javalin",
+                    "io.javalin.http.Context",
+                    "io.jooby.Context",
+                    "io.jooby.Jooby",
+                    "io.jooby.Session",
+                    "io.ktor.server.application.Application",
+                    "io.ktor.server.application.ApplicationCall",
+                    "io.micronaut.context.BeanContext",
+                    "io.micronaut.http.HttpRequest",
+                    "io.micronaut.http.HttpResponse",
+                    "io.vertx.core.Context",
+                    "io.vertx.core.Vertx",
+                    "io.vertx.core.http.HttpServer",
+                    "io.vertx.core.http.HttpServerRequest",
+                    "io.vertx.core.http.HttpServerResponse",
+                    "io.vertx.ext.web.Router",
+                    "io.vertx.ext.web.RoutingContext",
+                    "io.vertx.ext.web.Session"));
     private static final Set<Class<?>> RESTRICTED_BLOCKED_MEMBER_CALL_JAVA_SUPERS;
+    private static final ClassValue<Boolean> RESTRICTED_BLOCKED_MEMBER_CALL_TYPES =
+            new ClassValue<Boolean>() {
+                @Override
+                protected Boolean computeValue(final Class<?> type) {
+                    return Boolean.valueOf(isTypeBlockedForRestrictedMemberCalls(type));
+                }
+            };
+
+    // In restricted mode, these expression objects are only available through their restricted variant (if provided
+    // at all), i.e. the expression object with the same name followed by IExpressionObjects.RESTRICTED_NAME_MODIFIER
+    private static final Set<String> RESTRICTED_VARIANT_EXPRESSION_OBJECT_NAMES =
+            Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+                    "conversions", "object")));
+
+    private static final Set<String> RESTRICTED_ATTRIBUTE_MAP_VARIABLE_NAMES =
+            new HashSet<>(Arrays.asList("session", "application"));
 
     private static final Set<String> ALLOWED_CLASS_METHODS =
             new HashSet<>(Arrays.asList(
@@ -489,10 +536,144 @@ public final class ExpressionUtils {
         if (target == null || target instanceof Class<?>) {
             return false;
         }
-        final Class<?> type = target.getClass();
-        final String typeName = type.getName();
-        return RESTRICTED_BLOCKED_MEMBER_CALL_PACKAGE_NAME_PREFIXES.stream().anyMatch(typeName::startsWith)
-                || RESTRICTED_BLOCKED_MEMBER_CALL_JAVA_SUPERS.stream().anyMatch(i -> i.isAssignableFrom(type));
+        return RESTRICTED_BLOCKED_MEMBER_CALL_TYPES.get(target.getClass()).booleanValue();
+    }
+
+
+    /**
+     * <p>
+     *   Determines whether, in restricted mode, the expression object with the specified name can only be accessed
+     *   through its restricted variant: the expression object with the same name followed by
+     *   {@link org.thymeleaf.expression.IExpressionObjects#RESTRICTED_NAME_MODIFIER}. If no such variant is
+     *   available, the expression object resolves to {@code null} in restricted mode.
+     * </p>
+     *
+     * @param expressionObjectName the name of the expression object.
+     * @return whether only the restricted variant of the expression object can be accessed in restricted mode.
+     * @since 3.1.8
+     */
+    public static boolean isRestrictedVariantRequired(final String expressionObjectName) {
+        return RESTRICTED_VARIANT_EXPRESSION_OBJECT_NAMES.contains(expressionObjectName);
+    }
+
+
+    static boolean isTypeBlockedForRestrictedMemberCalls(final Class<?> type) {
+        if (RESTRICTED_BLOCKED_MEMBER_CALL_JAVA_SUPERS.stream().anyMatch(i -> i.isAssignableFrom(type))) {
+            return true;
+        }
+        // The whole type hierarchy is checked, as servers and frameworks can extend each other's classes
+        final Deque<Class<?>> pending = new ArrayDeque<>();
+        final Set<Class<?>> visited = new HashSet<>();
+        pending.add(type);
+        while (!pending.isEmpty()) {
+            final Class<?> current = pending.poll();
+            if (!visited.add(current)) {
+                continue;
+            }
+            final String typeName = current.getName();
+            if (RESTRICTED_BLOCKED_MEMBER_CALL_PACKAGE_NAME_PREFIXES.stream().anyMatch(typeName::startsWith)) {
+                return true;
+            }
+            if (current.getSuperclass() != null) {
+                pending.add(current.getSuperclass());
+            }
+            pending.addAll(Arrays.asList(current.getInterfaces()));
+        }
+        return false;
+    }
+
+
+    /**
+     * <p>
+     *   Determines whether a variable or attribute with the specified name cannot be accessed from expressions
+     *   executed in restricted mode. Names following the naming conventions of Java packages (i.e. containing
+     *   a dot) are, by convention, used by web servers, web frameworks and libraries for their own request,
+     *   session and application attributes.
+     * </p>
+     *
+     * @param name the name of the variable or attribute (can be null).
+     * @return whether the variable or attribute cannot be accessed in restricted mode.
+     * @since 3.1.8
+     */
+    public static boolean isVariableNameForbiddenInRestrictedMode(final String name) {
+        return name != null && name.indexOf('.') >= 0;
+    }
+
+
+    /**
+     * <p>
+     *   Returns the value of a context variable as it should be made available to expressions executed in
+     *   restricted mode. The maps of session and application attributes are returned as read-only views that
+     *   do not allow access to the attributes forbidden by {@link #isVariableNameForbiddenInRestrictedMode(String)}.
+     * </p>
+     *
+     * @param name the name of the variable.
+     * @param value the value of the variable (can be null).
+     * @return the value to be made available in restricted mode.
+     * @since 3.1.8
+     */
+    public static Object toRestrictedModeVariableValue(final String name, final Object value) {
+        if (value instanceof Map<?,?> && RESTRICTED_ATTRIBUTE_MAP_VARIABLE_NAMES.contains(name)) {
+            return new RestrictedAttributeMap((Map<?,?>) value);
+        }
+        return value;
+    }
+
+
+    private static String forbiddenVariableMessage(final Object name) {
+        return "Access to variable \"" + name + "\" is forbidden in this context. Note some restrictions apply to " +
+                "variable access. For example, variables and attributes whose names contain a dot, which by convention " +
+                "are reserved to web servers, web frameworks and libraries, cannot be accessed in preprocessing and " +
+                "unescaped expressions, in TEXT template mode, in fragment insertion specifications and " +
+                "in some specific attribute processors.";
+    }
+
+
+    private static final class RestrictedAttributeMap extends AbstractMap<Object,Object> {
+
+        private final Map<?,?> map;
+
+        RestrictedAttributeMap(final Map<?,?> map) {
+            super();
+            this.map = map;
+        }
+
+        // The name is computed only once, so that the checked name and the name used for the lookup are the same
+        private static Object checkedKey(final Object key) {
+            if (key == null || key instanceof String) {
+                if (key != null && isVariableNameForbiddenInRestrictedMode((String) key)) {
+                    throw new TemplateProcessingException(forbiddenVariableMessage(key));
+                }
+                return key;
+            }
+            final String name = key.toString();
+            if (isVariableNameForbiddenInRestrictedMode(name)) {
+                throw new TemplateProcessingException(forbiddenVariableMessage(name));
+            }
+            return name;
+        }
+
+        @Override
+        public Object get(final Object key) {
+            return this.map.get(checkedKey(key));
+        }
+
+        @Override
+        public boolean containsKey(final Object key) {
+            return this.map.containsKey(checkedKey(key));
+        }
+
+        @Override
+        public Set<Entry<Object,Object>> entrySet() {
+            final Set<Entry<Object,Object>> entries = new LinkedHashSet<>();
+            for (final Entry<?,?> entry : this.map.entrySet()) {
+                if (entry.getKey() == null || !isVariableNameForbiddenInRestrictedMode(entry.getKey().toString())) {
+                    entries.add(new SimpleImmutableEntry<>(entry.getKey(), entry.getValue()));
+                }
+            }
+            return Collections.unmodifiableSet(entries);
+        }
+
     }
 
 

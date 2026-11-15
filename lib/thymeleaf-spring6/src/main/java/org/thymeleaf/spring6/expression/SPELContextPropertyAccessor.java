@@ -26,6 +26,7 @@ import org.springframework.expression.EvaluationContext;
 import org.springframework.expression.PropertyAccessor;
 import org.springframework.expression.TypedValue;
 import org.thymeleaf.context.IContext;
+import org.thymeleaf.util.ExpressionUtils;
 
 /**
  * <p>
@@ -79,7 +80,8 @@ public final class SPELContextPropertyAccessor implements PropertyAccessor {
             throws AccessException {
         if (context instanceof IThymeleafEvaluationContext) {
             if (((IThymeleafEvaluationContext) context).isVariableAccessRestricted()) {
-                if (REQUEST_PARAMETERS_RESTRICTED_VARIABLE_NAME.equals(name)) {
+                if (REQUEST_PARAMETERS_RESTRICTED_VARIABLE_NAME.equals(name)
+                        || ExpressionUtils.isVariableNameForbiddenInRestrictedMode(name)) {
                     throw new AccessException(
                             "Access to variable \"" + name + "\" is forbidden in this context. Note some restrictions apply to " +
                             "variable access. For example, direct access to request parameters is forbidden in preprocessing and " +
@@ -105,7 +107,12 @@ public final class SPELContextPropertyAccessor implements PropertyAccessor {
         try {
 
             final IContext context = (IContext) target;
-            return new TypedValue(context.getVariable(name));
+            final Object value = context.getVariable(name);
+            if (evaluationContext instanceof IThymeleafEvaluationContext
+                    && !((IThymeleafEvaluationContext) evaluationContext).isVariableAccessRestricted()) {
+                return new TypedValue(value);
+            }
+            return new TypedValue(ExpressionUtils.toRestrictedModeVariableValue(name, value));
 
         } catch (final ClassCastException e) {
             // This can happen simply because we're applying the same

@@ -29,6 +29,7 @@ import ognl.enhance.UnsupportedCompilationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.thymeleaf.context.IContext;
+import org.thymeleaf.util.ExpressionUtils;
 
 /**
  * <p>
@@ -74,7 +75,11 @@ public final class OGNLContextPropertyAccessor implements PropertyAccessor {
 
         final String propertyName = (name == null? null : name.toString());
 
-        if (REQUEST_PARAMETERS_RESTRICTED_VARIABLE_NAME.equals(propertyName) && ognlContext != null && ognlContext.containsKey(RESTRICT_EXPRESSION_OBJECTS)) {
+        final boolean restricted = ognlContext != null && ognlContext.containsKey(RESTRICT_EXPRESSION_OBJECTS);
+
+        if (restricted
+                && (REQUEST_PARAMETERS_RESTRICTED_VARIABLE_NAME.equals(propertyName)
+                        || ExpressionUtils.isVariableNameForbiddenInRestrictedMode(propertyName))) {
             throw new OgnlException(
                     "Access to variable \"" + propertyName + "\" is forbidden in this context. Note some restrictions apply to " +
                     "variable access. For example, direct access to request parameters is forbidden in preprocessing and " +
@@ -89,7 +94,8 @@ public final class OGNLContextPropertyAccessor implements PropertyAccessor {
          * The variables maps should just be used as a map, without exposure of its more-internal methods...
          */
         final IContext context = (IContext) target;
-        return context.getVariable(propertyName);
+        final Object value = context.getVariable(propertyName);
+        return (restricted ? ExpressionUtils.toRestrictedModeVariableValue(propertyName, value) : value);
 
     }
 

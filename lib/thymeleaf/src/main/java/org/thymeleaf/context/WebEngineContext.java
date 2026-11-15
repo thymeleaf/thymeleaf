@@ -310,8 +310,13 @@ public class WebEngineContext extends AbstractEngineContext implements IEngineCo
 
     @Override
     public String toString() {
+        return getClass().getSimpleName() + "(" + getTemplateData().getTemplate() + ")";
+    }
+
+
+    String getStringRepresentation() {
         // Request parameters, session and application attributes can be safely ignored here
-        return this.exchangeAttributeMap.toString();
+        return this.exchangeAttributeMap.getStringRepresentation();
     }
 
 
@@ -1126,8 +1131,7 @@ public class WebEngineContext extends AbstractEngineContext implements IEngineCo
 
 
 
-        @Override
-        public String toString() {
+        String getStringRepresentation() {
             final Map<String,Object> attributeMap = this.webExchange.getAttributeMap();
             final String textInliningStr = (getInliner() != null? "[" + getInliner().getName() + "]" : "" );
             final String templateDataStr = "(" + getTemplateData().getTemplate() + ")";

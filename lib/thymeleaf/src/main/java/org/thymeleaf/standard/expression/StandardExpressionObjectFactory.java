@@ -67,6 +67,13 @@ public class StandardExpressionObjectFactory implements IExpressionObjectFactory
     public static final String THIS_EXPRESSION_OBJECT_NAME = "this";
     public static final String VARIABLES_EXPRESSION_OBJECT_NAME = "vars";
     public static final String SELECTION_TARGET_EXPRESSION_OBJECT_NAME = "object";
+    /**
+     * Variant of #object to be used by expressions executed in restricted mode.
+     *
+     * @since 3.1.8
+     */
+    public static final String RESTRICTED_SELECTION_TARGET_EXPRESSION_OBJECT_NAME =
+            SELECTION_TARGET_EXPRESSION_OBJECT_NAME + IExpressionObjects.RESTRICTED_NAME_MODIFIER;
     public static final String LOCALE_EXPRESSION_OBJECT_NAME = "locale";
 
 
@@ -121,6 +128,7 @@ public class StandardExpressionObjectFactory implements IExpressionObjectFactory
                             ROOT_EXPRESSION_OBJECT_NAME,
                             VARIABLES_EXPRESSION_OBJECT_NAME,
                             SELECTION_TARGET_EXPRESSION_OBJECT_NAME,
+                            RESTRICTED_SELECTION_TARGET_EXPRESSION_OBJECT_NAME,
                             LOCALE_EXPRESSION_OBJECT_NAME,
                             CONVERSIONS_EXPRESSION_OBJECT_NAME,
                             RESTRICTED_CONVERSIONS_EXPRESSION_OBJECT_NAME,
@@ -178,7 +186,9 @@ public class StandardExpressionObjectFactory implements IExpressionObjectFactory
 
     public boolean isCacheable(final String expressionObjectName) {
         // Only #object is non-cacheable (template-scope)
-        return (expressionObjectName != null && !expressionObjectName.equals(SELECTION_TARGET_EXPRESSION_OBJECT_NAME));
+        return (expressionObjectName != null
+                && !expressionObjectName.equals(SELECTION_TARGET_EXPRESSION_OBJECT_NAME)
+                && !expressionObjectName.equals(RESTRICTED_SELECTION_TARGET_EXPRESSION_OBJECT_NAME));
     }
 
 
@@ -195,6 +205,15 @@ public class StandardExpressionObjectFactory implements IExpressionObjectFactory
                 }
             }
             return context;
+        }
+        if (RESTRICTED_SELECTION_TARGET_EXPRESSION_OBJECT_NAME.equals(expressionObjectName)) {
+            if (context instanceof ITemplateContext) {
+                final ITemplateContext templateContext = (ITemplateContext) context;
+                if (templateContext.hasSelectionTarget()) {
+                    return templateContext.getSelectionTarget();
+                }
+            }
+            return null;
         }
 
         if (ROOT_EXPRESSION_OBJECT_NAME.equals(expressionObjectName)) {

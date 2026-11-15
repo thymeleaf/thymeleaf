@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.thymeleaf.context.IContext;
+import org.thymeleaf.util.ExpressionUtils;
 import org.thymeleaf.exceptions.TemplateProcessingException;
 
 /**
@@ -80,7 +81,8 @@ public final class SPELContextMapWrapper implements Map {
 
     public boolean containsKey(final Object key) {
         if (this.evaluationContext.isVariableAccessRestricted()) {
-            if (REQUEST_PARAMETERS_RESTRICTED_VARIABLE_NAME.equals(key)) {
+            if (REQUEST_PARAMETERS_RESTRICTED_VARIABLE_NAME.equals(key)
+                    || (key != null && ExpressionUtils.isVariableNameForbiddenInRestrictedMode(key.toString()))) {
                 throw new TemplateProcessingException(
                         "Access to variable \"" + key + "\" is forbidden in this context. Note some restrictions apply to " +
                         "variable access. For example, direct access to request parameters is forbidden in preprocessing and " +
@@ -111,17 +113,23 @@ public final class SPELContextMapWrapper implements Map {
             throw new TemplateProcessingException("Cannot read property on null target");
         }
 
+        // The name is computed only once, so that the checked name and the name used for the lookup are the same
+        final String name = (key == null? null : key.toString());
+
         if (this.evaluationContext.isVariableAccessRestricted()) {
-            if (REQUEST_PARAMETERS_RESTRICTED_VARIABLE_NAME.equals(key == null? null : key.toString())) {
+            if (REQUEST_PARAMETERS_RESTRICTED_VARIABLE_NAME.equals(name)
+                    || ExpressionUtils.isVariableNameForbiddenInRestrictedMode(name)) {
                 throw new TemplateProcessingException(
-                        "Access to variable \"" + key + "\" is forbidden in this context. Note some restrictions apply to " +
+                        "Access to variable \"" + name + "\" is forbidden in this context. Note some restrictions apply to " +
                         "variable access. For example, direct access to request parameters is forbidden in preprocessing and " +
                         "unescaped expressions, in TEXT template mode, in fragment insertion specifications and " +
                         "in some specific attribute processors.");
             }
         }
 
-        return this.context.getVariable(key == null? null : key.toString());
+        final Object value = this.context.getVariable(name);
+        return (this.evaluationContext.isVariableAccessRestricted() ?
+                ExpressionUtils.toRestrictedModeVariableValue(name, value) : value);
 
     }
 

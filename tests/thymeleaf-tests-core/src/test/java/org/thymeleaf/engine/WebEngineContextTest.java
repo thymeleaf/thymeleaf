@@ -34,6 +34,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.thymeleaf.IEngineConfiguration;
+import org.thymeleaf.context.ContextTestUtils;
 import org.thymeleaf.context.TestTemplateEngineConfigurationBuilder;
 import org.thymeleaf.context.WebEngineContext;
 import org.thymeleaf.standard.inline.StandardTextInliner;
@@ -872,88 +873,88 @@ public final class WebEngineContextTest {
         vm.setVariable("one", "a value");
 
         Assertions.assertEquals("{0:{one=a value}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=a value}(test01)", vm.toString());
+        Assertions.assertEquals("{one=a value}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.setVariable("one", "two values");
 
         Assertions.assertEquals("{0:{one=two values}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=two values}(test01)", vm.toString());
+        Assertions.assertEquals("{one=two values}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.increaseLevel();
         vm.setVariable("one", "hello");
 
         Assertions.assertEquals("{1:{one=hello},0:{one=two values}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=hello}(test01)", vm.toString());
+        Assertions.assertEquals("{one=hello}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.setVariable("two", "twello");
 
         Assertions.assertEquals("{1:{one=hello, two=twello},0:{one=two values}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=hello, two=twello}(test01)", vm.toString());
+        Assertions.assertEquals("{one=hello, two=twello}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.decreaseLevel();
 
         Assertions.assertEquals("{0:{one=two values}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=two values}(test01)", vm.toString());
+        Assertions.assertEquals("{one=two values}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.increaseLevel();
         vm.setVariable("two", "twellor");
         vm.setInliner(new StandardTextInliner(configuration));
 
         Assertions.assertEquals("{1:{two=twellor}[StandardTextInliner],0:{one=two values}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=two values, two=twellor}[StandardTextInliner](test01)", vm.toString());
+        Assertions.assertEquals("{one=two values, two=twellor}[StandardTextInliner](test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.increaseLevel();
         vm.setVariable("three", "twelloree");
 
         Assertions.assertEquals("{2:{three=twelloree},1:{two=twellor}[StandardTextInliner],0:{one=two values}(test01)}[2]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=two values, two=twellor, three=twelloree}[StandardTextInliner](test01)", vm.toString());
+        Assertions.assertEquals("{one=two values, two=twellor, three=twelloree}[StandardTextInliner](test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.setVariable("one", "atwe");
 
         Assertions.assertEquals("{2:{three=twelloree, one=atwe},1:{two=twellor}[StandardTextInliner],0:{one=two values}(test01)}[2]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree}[StandardTextInliner](test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree}[StandardTextInliner](test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.increaseLevel();
         vm.increaseLevel();
         vm.increaseLevel();
 
         Assertions.assertEquals("{2:{three=twelloree, one=atwe},1:{two=twellor}[StandardTextInliner],0:{one=two values}(test01)}[5]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree}[StandardTextInliner](test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree}[StandardTextInliner](test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.setVariable("four", "lotwss");
 
         Assertions.assertEquals("{5:{four=lotwss},2:{three=twelloree, one=atwe},1:{two=twellor}[StandardTextInliner],0:{one=two values}(test01)}[5]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree, four=lotwss}[StandardTextInliner](test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree, four=lotwss}[StandardTextInliner](test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.setVariable("two", "itwiii");
 
         Assertions.assertEquals("{5:{four=lotwss, two=itwiii},2:{three=twelloree, one=atwe},1:{two=twellor}[StandardTextInliner],0:{one=two values}(test01)}[5]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, two=itwiii, three=twelloree, four=lotwss}[StandardTextInliner](test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, two=itwiii, three=twelloree, four=lotwss}[StandardTextInliner](test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.decreaseLevel();
 
         Assertions.assertEquals("{2:{three=twelloree, one=atwe},1:{two=twellor}[StandardTextInliner],0:{one=two values}(test01)}[4]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree}[StandardTextInliner](test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree}[StandardTextInliner](test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.decreaseLevel();
 
         Assertions.assertEquals("{2:{three=twelloree, one=atwe},1:{two=twellor}[StandardTextInliner],0:{one=two values}(test01)}[3]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree}[StandardTextInliner](test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree}[StandardTextInliner](test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.decreaseLevel();
 
         Assertions.assertEquals("{2:{three=twelloree, one=atwe},1:{two=twellor}[StandardTextInliner],0:{one=two values}(test01)}[2]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree}[StandardTextInliner](test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree}[StandardTextInliner](test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.decreaseLevel();
 
         Assertions.assertEquals("{1:{two=twellor}[StandardTextInliner],0:{one=two values}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=two values, two=twellor}[StandardTextInliner](test01)", vm.toString());
+        Assertions.assertEquals("{one=two values, two=twellor}[StandardTextInliner](test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.decreaseLevel();
 
         Assertions.assertEquals("{0:{one=two values}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=two values}(test01)", vm.toString());
+        Assertions.assertEquals("{one=two values}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
     }
 
@@ -991,45 +992,45 @@ public final class WebEngineContextTest {
         final WebEngineContext vm = new WebEngineContext(configuration, templateData1, null, webExchange, LOCALE, starting);
 
         Assertions.assertEquals("{0:{one=ha, ten=tieen}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=ha, ten=tieen}(test01)", vm.toString());
+        Assertions.assertEquals("{one=ha, ten=tieen}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.setVariable("one", "a value");
 
         Assertions.assertEquals("{0:{one=a value, ten=tieen}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=a value, ten=tieen}(test01)", vm.toString());
+        Assertions.assertEquals("{one=a value, ten=tieen}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.increaseLevel();
         vm.setVariable("one", "hello");
 
         Assertions.assertEquals("{1:{one=hello},0:{one=a value, ten=tieen}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=hello, ten=tieen}(test01)", vm.toString());
+        Assertions.assertEquals("{one=hello, ten=tieen}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.setVariable("two", "twello");
 
         Assertions.assertEquals("{1:{one=hello, two=twello},0:{one=a value, ten=tieen}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=hello, ten=tieen, two=twello}(test01)", vm.toString());
+        Assertions.assertEquals("{one=hello, ten=tieen, two=twello}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         mockRequest.removeAttribute("one");
 
         Assertions.assertEquals("{1:{two=twello},0:{ten=tieen}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{ten=tieen, two=twello}(test01)", vm.toString());
+        Assertions.assertEquals("{ten=tieen, two=twello}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.increaseLevel();
 
         vm.setVariable("one", "helloz");
 
         Assertions.assertEquals("{2:{one=helloz},1:{two=twello},0:{ten=tieen}(test01)}[2]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{ten=tieen, two=twello, one=helloz}(test01)", vm.toString());
+        Assertions.assertEquals("{ten=tieen, two=twello, one=helloz}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.decreaseLevel();
 
         Assertions.assertEquals("{1:{two=twello},0:{ten=tieen}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{ten=tieen, two=twello}(test01)", vm.toString());
+        Assertions.assertEquals("{ten=tieen, two=twello}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.decreaseLevel();
 
         Assertions.assertEquals("{0:{ten=tieen}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{ten=tieen}(test01)", vm.toString());
+        Assertions.assertEquals("{ten=tieen}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
     }
 
@@ -1065,27 +1066,27 @@ public final class WebEngineContextTest {
         vm.setVariable("one", "a value");
 
         Assertions.assertEquals("{0:{one=a value}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=a value}(test01)", vm.toString());
+        Assertions.assertEquals("{one=a value}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("one"), vm.getVariableNames());
         Assertions.assertFalse(vm.isVariableLocal("one"));
 
         vm.setVariable("one", "two values");
 
         Assertions.assertEquals("{0:{one=two values}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=two values}(test01)", vm.toString());
+        Assertions.assertEquals("{one=two values}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("one"), vm.getVariableNames());
 
         vm.removeVariable("one");
 
         Assertions.assertEquals("{0:{}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{}(test01)", vm.toString());
+        Assertions.assertEquals("{}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(Collections.emptySet(), vm.getVariableNames());
 
         vm.setVariable("one", "two values");
 
         Assertions.assertFalse(vm.isVariableLocal("one"));
         Assertions.assertEquals("{0:{one=two values}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=two values}(test01)", vm.toString());
+        Assertions.assertEquals("{one=two values}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("one"), vm.getVariableNames());
 
         vm.increaseLevel();
@@ -1106,69 +1107,69 @@ public final class WebEngineContextTest {
 
         Assertions.assertTrue(vm.isVariableLocal("one"));
         Assertions.assertEquals("{1:{one=hello},0:{one=two values}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=hello}(test01)", vm.toString());
+        Assertions.assertEquals("{one=hello}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("one"), vm.getVariableNames());
 
         vm.removeVariable("one");
 
         Assertions.assertEquals("{1:{one=null},0:{one=two values}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{}(test01)", vm.toString());
+        Assertions.assertEquals("{}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(Collections.emptySet(), vm.getVariableNames());
 
         vm.setVariable("one", "hello");
 
         Assertions.assertEquals("{1:{one=hello},0:{one=two values}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=hello}(test01)", vm.toString());
+        Assertions.assertEquals("{one=hello}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("one"), vm.getVariableNames());
 
         vm.removeVariable("two");
 
         Assertions.assertEquals("{1:{one=hello},0:{one=two values}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=hello}(test01)", vm.toString());
+        Assertions.assertEquals("{one=hello}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("one"), vm.getVariableNames());
 
         vm.setVariable("two", "twello");
 
         Assertions.assertEquals("{1:{one=hello, two=twello},0:{one=two values}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=hello, two=twello}(test01)", vm.toString());
+        Assertions.assertEquals("{one=hello, two=twello}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("two","one"), vm.getVariableNames());
 
         vm.removeVariable("two");
 
         Assertions.assertEquals("{1:{one=hello},0:{one=two values}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=hello}(test01)", vm.toString());
+        Assertions.assertEquals("{one=hello}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("one"), vm.getVariableNames());
 
         vm.removeVariable("one");
 
         Assertions.assertEquals("{1:{one=null},0:{one=two values}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{}(test01)", vm.toString());
+        Assertions.assertEquals("{}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(Collections.emptySet(), vm.getVariableNames());
 
         vm.decreaseLevel();
 
         Assertions.assertEquals("{0:{one=two values}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=two values}(test01)", vm.toString());
+        Assertions.assertEquals("{one=two values}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("one"), vm.getVariableNames());
 
         vm.increaseLevel();
         vm.setVariable("two", "twellor");
 
         Assertions.assertEquals("{1:{two=twellor},0:{one=two values}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=two values, two=twellor}(test01)", vm.toString());
+        Assertions.assertEquals("{one=two values, two=twellor}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("two","one"), vm.getVariableNames());
 
         vm.increaseLevel();
         vm.setVariable("three", "twelloree");
 
         Assertions.assertEquals("{2:{three=twelloree},1:{two=twellor},0:{one=two values}(test01)}[2]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=two values, two=twellor, three=twelloree}(test01)", vm.toString());
+        Assertions.assertEquals("{one=two values, two=twellor, three=twelloree}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("two","one","three"), vm.getVariableNames());
 
         vm.setVariable("one", "atwe");
 
         Assertions.assertEquals("{2:{three=twelloree, one=atwe},1:{two=twellor},0:{one=two values}(test01)}[2]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree}(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("two","one","three"), vm.getVariableNames());
 
         vm.increaseLevel();
@@ -1178,7 +1179,7 @@ public final class WebEngineContextTest {
         vm.removeVariable("two");
 
         Assertions.assertEquals("{3:{two=null},2:{three=twelloree, one=atwe},1:{two=twellor},0:{one=two values}(test01)}[3]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, three=twelloree}(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, three=twelloree}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("one","three"), vm.getVariableNames());
         Assertions.assertFalse(vm.isVariableLocal("two"));
 
@@ -1187,55 +1188,55 @@ public final class WebEngineContextTest {
         vm.removeVariable("two");
 
         Assertions.assertEquals("{3:{two=null},2:{three=twelloree, one=atwe},1:{two=twellor},0:{one=two values}(test01)}[4]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, three=twelloree}(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, three=twelloree}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("one","three"), vm.getVariableNames());
 
         vm.increaseLevel();
 
         Assertions.assertEquals("{3:{two=null},2:{three=twelloree, one=atwe},1:{two=twellor},0:{one=two values}(test01)}[5]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, three=twelloree}(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, three=twelloree}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("one","three"), vm.getVariableNames());
 
         vm.setVariable("four", "lotwss");
 
         Assertions.assertEquals("{5:{four=lotwss},3:{two=null},2:{three=twelloree, one=atwe},1:{two=twellor},0:{one=two values}(test01)}[5]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, three=twelloree, four=lotwss}(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, three=twelloree, four=lotwss}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("one","three","four"), vm.getVariableNames());
 
         vm.setVariable("two", "itwiii");
 
         Assertions.assertEquals("{5:{four=lotwss, two=itwiii},3:{two=null},2:{three=twelloree, one=atwe},1:{two=twellor},0:{one=two values}(test01)}[5]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, three=twelloree, four=lotwss, two=itwiii}(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, three=twelloree, four=lotwss, two=itwiii}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("two","one","three","four"), vm.getVariableNames());
 
         vm.decreaseLevel();
 
         Assertions.assertEquals("{3:{two=null},2:{three=twelloree, one=atwe},1:{two=twellor},0:{one=two values}(test01)}[4]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, three=twelloree}(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, three=twelloree}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("one","three"), vm.getVariableNames());
 
         vm.decreaseLevel();
 
         Assertions.assertEquals("{3:{two=null},2:{three=twelloree, one=atwe},1:{two=twellor},0:{one=two values}(test01)}[3]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, three=twelloree}(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, three=twelloree}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("one","three"), vm.getVariableNames());
 
         vm.decreaseLevel();
 
         Assertions.assertEquals("{2:{three=twelloree, one=atwe},1:{two=twellor},0:{one=two values}(test01)}[2]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, three=twelloree, two=twellor}(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, three=twelloree, two=twellor}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("two","one","three"), vm.getVariableNames());
 
         vm.decreaseLevel();
 
         Assertions.assertEquals("{1:{two=twellor},0:{one=two values}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=two values, two=twellor}(test01)", vm.toString());
+        Assertions.assertEquals("{one=two values, two=twellor}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("two","one"), vm.getVariableNames());
 
         vm.decreaseLevel();
 
         Assertions.assertEquals("{0:{one=two values}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=two values}(test01)", vm.toString());
+        Assertions.assertEquals("{one=two values}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("one"), vm.getVariableNames());
 
     }
@@ -1386,7 +1387,7 @@ public final class WebEngineContextTest {
         final WebEngineContext vm = new WebEngineContext(configuration, templateData1, null, webExchange, LOCALE, starting);
 
         Assertions.assertEquals("{0:{one=ha, ten=tieen}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=ha, ten=tieen}(test01)", vm.toString());
+        Assertions.assertEquals("{one=ha, ten=tieen}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("ten","one"), vm.getVariableNames());
         Assertions.assertFalse(vm.isVariableLocal("ten"));
 
@@ -1394,7 +1395,7 @@ public final class WebEngineContextTest {
         Assertions.assertFalse(vm.isVariableLocal("one"));
 
         Assertions.assertEquals("{0:{one=a value, ten=tieen}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=a value, ten=tieen}(test01)", vm.toString());
+        Assertions.assertEquals("{one=a value, ten=tieen}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("ten","one"), vm.getVariableNames());
 
         vm.increaseLevel();
@@ -1402,14 +1403,14 @@ public final class WebEngineContextTest {
         Assertions.assertTrue(vm.isVariableLocal("one"));
 
         Assertions.assertEquals("{1:{one=hello},0:{one=a value, ten=tieen}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=hello, ten=tieen}(test01)", vm.toString());
+        Assertions.assertEquals("{one=hello, ten=tieen}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("ten","one"), vm.getVariableNames());
 
         vm.setVariable("two", "twello");
         Assertions.assertTrue(vm.isVariableLocal("two"));
 
         Assertions.assertEquals("{1:{one=hello, two=twello},0:{one=a value, ten=tieen}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=hello, ten=tieen, two=twello}(test01)", vm.toString());
+        Assertions.assertEquals("{one=hello, ten=tieen, two=twello}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("two","ten","one"), vm.getVariableNames());
 
         // This are directly set into the request, so they should only be affected by higher levels, never by decreasing levels
@@ -1417,7 +1418,7 @@ public final class WebEngineContextTest {
         mockRequest.setAttribute("six", "outer6");
 
         Assertions.assertEquals("{1:{two=twello},0:{one=outer1, ten=tieen, six=outer6}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=outer1, ten=tieen, two=twello, six=outer6}(test01)", vm.toString());
+        Assertions.assertEquals("{one=outer1, ten=tieen, two=twello, six=outer6}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("two","ten","one","six"), vm.getVariableNames());
 
         vm.increaseLevel();
@@ -1425,19 +1426,19 @@ public final class WebEngineContextTest {
         vm.setVariable("one", "helloz");
 
         Assertions.assertEquals("{2:{one=helloz},1:{two=twello},0:{one=outer1, ten=tieen, six=outer6}(test01)}[2]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=helloz, ten=tieen, two=twello, six=outer6}(test01)", vm.toString());
+        Assertions.assertEquals("{one=helloz, ten=tieen, two=twello, six=outer6}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("two","ten","one","six"), vm.getVariableNames());
 
         vm.decreaseLevel();
 
         Assertions.assertEquals("{1:{two=twello},0:{one=outer1, ten=tieen, six=outer6}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=outer1, ten=tieen, two=twello, six=outer6}(test01)", vm.toString());
+        Assertions.assertEquals("{one=outer1, ten=tieen, two=twello, six=outer6}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("two","ten","one","six"), vm.getVariableNames());
 
         vm.decreaseLevel();
 
         Assertions.assertEquals("{0:{one=outer1, ten=tieen, six=outer6}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=outer1, ten=tieen, six=outer6}(test01)", vm.toString());
+        Assertions.assertEquals("{one=outer1, ten=tieen, six=outer6}(test01)", ContextTestUtils.getStringRepresentation(vm));
         Assertions.assertEquals(createSet("ten","one","six"), vm.getVariableNames());
 
     }
@@ -1473,7 +1474,7 @@ public final class WebEngineContextTest {
         Assertions.assertFalse(vm.hasSelectionTarget());
         Assertions.assertNull(vm.getSelectionTarget());
         Assertions.assertEquals("{0:{one=a value}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=a value}(test01)", vm.toString());
+        Assertions.assertEquals("{one=a value}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.increaseLevel();
 
@@ -1486,7 +1487,7 @@ public final class WebEngineContextTest {
         Assertions.assertFalse(vm.hasSelectionTarget());
         Assertions.assertNull(vm.getSelectionTarget());
         Assertions.assertEquals("{1:{one=hello, two=twellor},0:{one=a value}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=hello, two=twellor}(test01)", vm.toString());
+        Assertions.assertEquals("{one=hello, two=twellor}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.increaseLevel();
 
@@ -1495,7 +1496,7 @@ public final class WebEngineContextTest {
         Assertions.assertFalse(vm.hasSelectionTarget());
         Assertions.assertNull(vm.getSelectionTarget());
         Assertions.assertEquals("{2:{three=twelloree, one=atwe},1:{one=hello, two=twellor},0:{one=a value}(test01)}[2]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree}(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.setSelectionTarget("BIGFORM");
 
@@ -1508,7 +1509,7 @@ public final class WebEngineContextTest {
         Assertions.assertTrue(vm.hasSelectionTarget());
         Assertions.assertEquals("BIGFORM", vm.getSelectionTarget());
         Assertions.assertEquals("{2:{three=twelloree, one=atwe}<BIGFORM>,1:{one=hello, two=twellor},0:{one=a value}(test01)}[2]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree}<BIGFORM>(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, two=twellor, three=twelloree}<BIGFORM>(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.increaseLevel();
 
@@ -1523,7 +1524,7 @@ public final class WebEngineContextTest {
         Assertions.assertTrue(vm.hasSelectionTarget());
         Assertions.assertEquals("BIGFORM", vm.getSelectionTarget());
         Assertions.assertEquals("{3:{two=null},2:{three=twelloree, one=atwe}<BIGFORM>,1:{one=hello, two=twellor},0:{one=a value}(test01)}[3]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, three=twelloree}<BIGFORM>(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, three=twelloree}<BIGFORM>(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.increaseLevel();
 
@@ -1539,7 +1540,7 @@ public final class WebEngineContextTest {
         Assertions.assertTrue(vm.hasSelectionTarget());
         Assertions.assertEquals("SMALLFORM", vm.getSelectionTarget());
         Assertions.assertEquals("{4:<SMALLFORM>,3:{two=null},2:{three=twelloree, one=atwe}<BIGFORM>,1:{one=hello, two=twellor},0:{one=a value}(test01)}[4]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, three=twelloree}<SMALLFORM>(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, three=twelloree}<SMALLFORM>(test01)", ContextTestUtils.getStringRepresentation(vm));
 
 
         vm.increaseLevel();
@@ -1553,7 +1554,7 @@ public final class WebEngineContextTest {
         Assertions.assertTrue(vm.hasSelectionTarget());
         Assertions.assertEquals("SMALLFORM", vm.getSelectionTarget());
         Assertions.assertEquals("{4:<SMALLFORM>,3:{two=null},2:{three=twelloree, one=atwe}<BIGFORM>,1:{one=hello, two=twellor},0:{one=a value}(test01)}[5]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, three=twelloree}<SMALLFORM>(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, three=twelloree}<SMALLFORM>(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.setVariable("four", "lotwss");
 
@@ -1568,7 +1569,7 @@ public final class WebEngineContextTest {
         Assertions.assertTrue(vm.hasSelectionTarget());
         Assertions.assertEquals("SMALLFORM", vm.getSelectionTarget());
         Assertions.assertEquals("{5:{four=lotwss},4:<SMALLFORM>,3:{two=null},2:{three=twelloree, one=atwe}<BIGFORM>,1:{one=hello, two=twellor},0:{one=a value}(test01)}[5]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, three=twelloree, four=lotwss}<SMALLFORM>(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, three=twelloree, four=lotwss}<SMALLFORM>(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.decreaseLevel();
 
@@ -1583,7 +1584,7 @@ public final class WebEngineContextTest {
         Assertions.assertTrue(vm.hasSelectionTarget());
         Assertions.assertEquals("SMALLFORM", vm.getSelectionTarget());
         Assertions.assertEquals("{4:<SMALLFORM>,3:{two=null},2:{three=twelloree, one=atwe}<BIGFORM>,1:{one=hello, two=twellor},0:{one=a value}(test01)}[4]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, three=twelloree}<SMALLFORM>(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, three=twelloree}<SMALLFORM>(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.decreaseLevel();
 
@@ -1598,7 +1599,7 @@ public final class WebEngineContextTest {
         Assertions.assertTrue(vm.hasSelectionTarget());
         Assertions.assertEquals("BIGFORM", vm.getSelectionTarget());
         Assertions.assertEquals("{3:{two=null},2:{three=twelloree, one=atwe}<BIGFORM>,1:{one=hello, two=twellor},0:{one=a value}(test01)}[3]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, three=twelloree}<BIGFORM>(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, three=twelloree}<BIGFORM>(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.decreaseLevel();
 
@@ -1613,7 +1614,7 @@ public final class WebEngineContextTest {
         Assertions.assertTrue(vm.hasSelectionTarget());
         Assertions.assertEquals("BIGFORM", vm.getSelectionTarget());
         Assertions.assertEquals("{2:{three=twelloree, one=atwe}<BIGFORM>,1:{one=hello, two=twellor},0:{one=a value}(test01)}[2]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, three=twelloree, two=twellor}<BIGFORM>(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, three=twelloree, two=twellor}<BIGFORM>(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.setSelectionTarget("MEDIUMFORM");
 
@@ -1628,7 +1629,7 @@ public final class WebEngineContextTest {
         Assertions.assertTrue(vm.hasSelectionTarget());
         Assertions.assertEquals("MEDIUMFORM", vm.getSelectionTarget());
         Assertions.assertEquals("{2:{three=twelloree, one=atwe}<MEDIUMFORM>,1:{one=hello, two=twellor},0:{one=a value}(test01)}[2]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=atwe, three=twelloree, two=twellor}<MEDIUMFORM>(test01)", vm.toString());
+        Assertions.assertEquals("{one=atwe, three=twelloree, two=twellor}<MEDIUMFORM>(test01)", ContextTestUtils.getStringRepresentation(vm));
 
 
         vm.decreaseLevel();
@@ -1636,7 +1637,7 @@ public final class WebEngineContextTest {
         Assertions.assertFalse(vm.hasSelectionTarget());
         Assertions.assertNull(vm.getSelectionTarget());
         Assertions.assertEquals("{1:{one=hello, two=twellor},0:{one=a value}(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=hello, two=twellor}(test01)", vm.toString());
+        Assertions.assertEquals("{one=hello, two=twellor}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
 
         vm.decreaseLevel();
@@ -1644,14 +1645,14 @@ public final class WebEngineContextTest {
         Assertions.assertFalse(vm.hasSelectionTarget());
         Assertions.assertNull(vm.getSelectionTarget());
         Assertions.assertEquals("{0:{one=a value}(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=a value}(test01)", vm.toString());
+        Assertions.assertEquals("{one=a value}(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.setSelectionTarget("TOTALFORM");
 
         Assertions.assertTrue(vm.hasSelectionTarget());
         Assertions.assertEquals("TOTALFORM", vm.getSelectionTarget());
         Assertions.assertEquals("{0:{one=a value}<TOTALFORM>(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=a value}<TOTALFORM>(test01)", vm.toString());
+        Assertions.assertEquals("{one=a value}<TOTALFORM>(test01)", ContextTestUtils.getStringRepresentation(vm));
 
 
         vm.increaseLevel();
@@ -1659,7 +1660,7 @@ public final class WebEngineContextTest {
         Assertions.assertTrue(vm.hasSelectionTarget());
         Assertions.assertEquals("TOTALFORM", vm.getSelectionTarget());
         Assertions.assertEquals("{0:{one=a value}<TOTALFORM>(test01)}[1]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=a value}<TOTALFORM>(test01)", vm.toString());
+        Assertions.assertEquals("{one=a value}<TOTALFORM>(test01)", ContextTestUtils.getStringRepresentation(vm));
 
         vm.decreaseLevel();
 
@@ -1674,7 +1675,7 @@ public final class WebEngineContextTest {
         Assertions.assertTrue(vm.hasSelectionTarget());
         Assertions.assertEquals("TOTALFORM", vm.getSelectionTarget());
         Assertions.assertEquals("{0:{one=a value}<TOTALFORM>(test01)}[0]", vm.getStringRepresentationByLevel());
-        Assertions.assertEquals("{one=a value}<TOTALFORM>(test01)", vm.toString());
+        Assertions.assertEquals("{one=a value}<TOTALFORM>(test01)", ContextTestUtils.getStringRepresentation(vm));
 
     }
 

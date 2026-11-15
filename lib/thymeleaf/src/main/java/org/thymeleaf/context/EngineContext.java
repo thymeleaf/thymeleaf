@@ -565,6 +565,11 @@ public class EngineContext extends AbstractEngineContext implements IEngineConte
 
     @Override
     public String toString() {
+        return getClass().getSimpleName() + "(" + getTemplateData().getTemplate() + ")";
+    }
+
+
+    String getStringRepresentation() {
 
         final Map<String,Object> equivalentMap = new LinkedHashMap<String, Object>();
         int n = this.index + 1;

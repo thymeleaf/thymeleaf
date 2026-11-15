@@ -30,6 +30,7 @@ import java.util.Set;
 
 import org.thymeleaf.exceptions.TemplateProcessingException;
 import org.thymeleaf.expression.IExpressionObjects;
+import org.thymeleaf.util.ExpressionUtils;
 
 /**
  *
@@ -47,11 +48,6 @@ final class OGNLExpressionObjectsWrapper extends HashMap<String, Object> {
                     StandardExpressionObjectFactory.ROOT_EXPRESSION_OBJECT_NAME,
                     StandardExpressionObjectFactory.THIS_EXPRESSION_OBJECT_NAME,
                     StandardExpressionObjectFactory.EXECUTION_INFO_OBJECT_NAME)));
-
-    // In restricted mode, these are only available through their restricted variant (if provided at all)
-    private static final Set<String> RESTRICTED_VARIANT_EXPRESSION_OBJECT_NAMES =
-            Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-                    StandardExpressionObjectFactory.CONVERSIONS_EXPRESSION_OBJECT_NAME)));
 
     private final IExpressionObjects expressionObjects;
     // Set at construction (a wrapper is created for each evaluation) so that the restriction does not depend on the
@@ -84,7 +80,7 @@ final class OGNLExpressionObjectsWrapper extends HashMap<String, Object> {
     @Override
     public Object get(final Object key) {
         final String name = key.toString();
-        if (this.restrictExpressionObjects && RESTRICTED_VARIANT_EXPRESSION_OBJECT_NAMES.contains(name)) {
+        if (this.restrictExpressionObjects && ExpressionUtils.isRestrictedVariantRequired(name)) {
             final String restrictedName = name + IExpressionObjects.RESTRICTED_NAME_MODIFIER;
             return (this.expressionObjects.containsObject(restrictedName) ? this.expressionObjects.getObject(restrictedName) : null);
         }
@@ -104,7 +100,7 @@ final class OGNLExpressionObjectsWrapper extends HashMap<String, Object> {
     @Override
     public boolean containsKey(final Object key) {
         final String name = key.toString();
-        if (this.restrictExpressionObjects && RESTRICTED_VARIANT_EXPRESSION_OBJECT_NAMES.contains(name)) {
+        if (this.restrictExpressionObjects && ExpressionUtils.isRestrictedVariantRequired(name)) {
             return this.expressionObjects.containsObject(name + IExpressionObjects.RESTRICTED_NAME_MODIFIER);
         }
         return this.expressionObjects.containsObject(name) || super.containsKey(key);

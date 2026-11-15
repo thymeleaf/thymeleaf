@@ -44,6 +44,7 @@ import org.thymeleaf.expression.IExpressionObjects;
 import org.thymeleaf.spring6.expression.ThymeleafEvaluationContext.ThymeleafEvaluationContextACLMethodResolver;
 import org.thymeleaf.spring6.expression.ThymeleafEvaluationContext.ThymeleafEvaluationContextACLPropertyAccessor;
 import org.thymeleaf.spring6.expression.ThymeleafEvaluationContext.ThymeleafEvaluationContextACLTypeLocator;
+import org.thymeleaf.util.ExpressionUtils;
 import org.thymeleaf.util.Validate;
 
 /**
@@ -195,7 +196,7 @@ public final class ThymeleafEvaluationContextWrapper implements IThymeleafEvalua
                 throw new EvaluationException(
                         String.format("Access to variable '%s' is forbidden in this context.", name));
             }
-            if (ThymeleafEvaluationContext.RESTRICTED_VARIANT_VARIABLE_NAMES.contains(name)) {
+            if (ExpressionUtils.isRestrictedVariantRequired(name)) {
                 return ThymeleafEvaluationContext.lookupRestrictedVariant(this.expressionObjects, name);
             }
         }
