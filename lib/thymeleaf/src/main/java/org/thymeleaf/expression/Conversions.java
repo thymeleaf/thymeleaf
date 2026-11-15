@@ -86,6 +86,9 @@ public final class Conversions {
 
     public Object convert(final Object target, final String className) {
 
+        if (!isValidClassName(className)) {
+            throw new IllegalArgumentException("Cannot convert to class '" + className + "'");
+        }
         // In restricted mode, simple names (e.g. 'String') cannot be checked against the allowlist before they are
         // resolved (possibly as java.lang.* classes), but the resolved class is always checked afterwards.
         if (!this.restricted || className.indexOf('.') >= 0) {
@@ -123,6 +126,48 @@ public final class Conversions {
         final IStandardConversionService conversionService =
                 StandardExpressions.getConversionService(this.context.getConfiguration());
         return conversionService.convert(this.context, target, clazz);
+    }
+
+
+    // Binary class names (e.g. "java.lang.String", "java.util.Map$Entry") and array descriptors
+    // (e.g. "[Ljava.lang.String;", "[I"), as accepted by Class.forName(String)
+    static boolean isValidClassName(final String className) {
+        if (className == null || className.isEmpty()) {
+            return false;
+        }
+        int i = 0;
+        while (i < className.length() && className.charAt(i) == '[') {
+            i++;
+        }
+        if (i == 0) {
+            return isValidBinaryName(className);
+        }
+        final String descriptor = className.substring(i);
+        if (descriptor.length() == 1) {
+            return "ZBCSIJFD".indexOf(descriptor.charAt(0)) >= 0;
+        }
+        return descriptor.length() > 2 && descriptor.charAt(0) == 'L' && descriptor.charAt(descriptor.length() - 1) == ';'
+                && isValidBinaryName(descriptor.substring(1, descriptor.length() - 1));
+    }
+
+
+    private static boolean isValidBinaryName(final String name) {
+        boolean segmentStart = true;
+        for (int i = 0; i < name.length(); i++) {
+            final char c = name.charAt(i);
+            if (c == '.') {
+                if (segmentStart) {
+                    return false;
+                }
+                segmentStart = true;
+            } else if (Character.isIdentifierIgnorable(c)
+                    || (segmentStart ? !Character.isJavaIdentifierStart(c) : !Character.isJavaIdentifierPart(c))) {
+                return false;
+            } else {
+                segmentStart = false;
+            }
+        }
+        return !segmentStart;
     }
 
 

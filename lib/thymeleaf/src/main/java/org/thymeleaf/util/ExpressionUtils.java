@@ -489,19 +489,27 @@ public final class ExpressionUtils {
     // array type names, both in binary form (e.g. "[[Ljava.lang.String;") and in source form ("java.lang.String[][]").
     // Primitive array descriptors (e.g. "[I") are reduced to the primitive descriptor, which is never forbidden.
     static String componentTypeName(final String typeName) {
+        // Both forms can be combined (e.g. "[Ljava.lang.String;[]"), so they are removed until none is left
         String name = typeName;
-        if (name.length() > 0 && name.charAt(0) == '[') {
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            while (name.endsWith("[]")) {
+                name = name.substring(0, name.length() - 2);
+                changed = true;
+            }
             int i = 0;
             while (i < name.length() && name.charAt(i) == '[') {
                 i++;
             }
-            name = name.substring(i);
+            if (i > 0) {
+                name = name.substring(i);
+                changed = true;
+            }
             if (name.length() > 2 && name.charAt(0) == 'L' && name.charAt(name.length() - 1) == ';') {
                 name = name.substring(1, name.length() - 1);
+                changed = true;
             }
-        }
-        while (name.endsWith("[]")) {
-            name = name.substring(0, name.length() - 2);
         }
         return name;
     }
