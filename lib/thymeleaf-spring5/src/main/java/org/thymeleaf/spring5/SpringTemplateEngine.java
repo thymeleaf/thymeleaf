@@ -180,6 +180,7 @@ public class SpringTemplateEngine
      * @since 3.1.7
      */
     public void setFailOnMissingMessage(final boolean failOnMissingMessage) {
+        checkNotInitialized();
         this.failOnMissingMessage = failOnMissingMessage;
     }
 
@@ -194,6 +195,7 @@ public class SpringTemplateEngine
 
     @Override
     public void setAllowedClassOverridesForViews(final Collection<Class<?>> allowedClassOverridesForViews) {
+        checkNotInitialized();
         if (allowedClassOverridesForViews == null) {
             this.allowedClassOverridesForViews = Collections.emptyList();
         } else {
@@ -269,6 +271,7 @@ public class SpringTemplateEngine
      * @param enableSpringELCompiler {@code true} if SpEL expressions should be compiled if possible, {@code false} if not.
      */
     public void setEnableSpringELCompiler(final boolean enableSpringELCompiler) {
+        checkNotInitialized();
         final Set<IDialect> dialects = getDialects();
         for (final IDialect dialect : dialects) {
             if (dialect instanceof SpringStandardDialect) {
@@ -355,6 +358,7 @@ public class SpringTemplateEngine
      * @since 3.0.10
      */
     public void setRenderHiddenMarkersBeforeCheckboxes(final boolean renderHiddenMarkersBeforeCheckboxes) {
+        checkNotInitialized();
         final Set<IDialect> dialects = getDialects();
         for (final IDialect dialect : dialects) {
             if (dialect instanceof SpringStandardDialect) {
@@ -426,6 +430,18 @@ public class SpringTemplateEngine
     public void addMessageResolver(final IMessageResolver messageResolver) {
         this.messageResolverSetByUser = true;
         super.addMessageResolver(messageResolver);
+    }
+
+
+
+
+    private void checkNotInitialized() {
+        if (isInitialized()) {
+            throw new IllegalStateException(
+                    "Template engine has already been initialized (probably because it has already been executed or " +
+                    "a fully-built Configuration object has been requested from it. At this state, no modifications on " +
+                    "its configuration are allowed.");
+        }
     }
 
 

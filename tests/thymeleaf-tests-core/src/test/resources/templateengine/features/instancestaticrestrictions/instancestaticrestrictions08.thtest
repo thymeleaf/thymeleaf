@@ -1,7 +1,5 @@
 %TEMPLATE_MODE HTML
-# ------------------------------------------------------------
 %INPUT
-<p th:text="${@org.thymeleaf.TemplateEngine@TIMER_LOGGER_NAME}">ALLOWED</p>
-# ------------------------------------------------------------
-%OUTPUT
-<p>org.thymeleaf.TemplateEngine.TIMER</p>
+<p th:text="${@org.thymeleaf.TemplateEngine@TIMER_LOGGER_NAME}">NOT ALLOWED</p>
+%EXCEPTION org.thymeleaf.exceptions.TemplateProcessingException
+%EXCEPTION_MESSAGE_PATTERN (.*)\QAccess is forbidden for type 'org.thymeleaf.TemplateEngine' in this expression context\E(.*)

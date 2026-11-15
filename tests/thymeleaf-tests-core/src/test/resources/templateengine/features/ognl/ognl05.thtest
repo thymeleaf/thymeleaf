@@ -10,6 +10,7 @@ list = { 1, 2, 3 }
 arr = new int[] { 1, 2, 3 }
 strArr = new java.lang.String[] { 'aa', 'bb' }
 color = @org.thymeleaf.templateengine.features.ognl.OgnlColor@RED
+red = @org.thymeleaf.templateengine.features.ognl.OgnlColor@RED
 rec = new org.thymeleaf.templateengine.features.ognl.OgnlRecord('r', 1)
 # ------------------------------------------------------------
 %INPUT
@@ -22,7 +23,7 @@ rec = new org.thymeleaf.templateengine.features.ognl.OgnlRecord('r', 1)
 <p th:text="${item.join('aa', 'bb', 'cc')}">..</p>
 <p th:text="${item.twice(5)}">..</p>
 <p th:text="${item.items[1].name}">..</p>
-<p th:text="${color.name()} + ' ' + ${color.ordinal()} + ' ' + ${color == @org.thymeleaf.templateengine.features.ognl.OgnlColor@RED}">..</p>
+<p th:text="${color.name()} + ' ' + ${color.ordinal()} + ' ' + ${color == red}">..</p>
 <p th:text="${rec.name} + ' ' + ${rec.name()} + ' ' + ${rec.value + 1}">..</p>
 # ------------------------------------------------------------
 %OUTPUT

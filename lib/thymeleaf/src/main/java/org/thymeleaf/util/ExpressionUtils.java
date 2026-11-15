@@ -101,11 +101,16 @@ public final class ExpressionUtils {
                     "org.hibernate.", "org.hsqldb.",
                     "org.javassist.", "org.jboss.", "org.jetbrains.kotlin.", "org.jruby.", "org.junit.",
                     "org.mariadb.", "org.mockito.", "org.mortbay.jetty.", "org.objectweb.asm.", "org.objenesis.",
-                    "org.postgresql.", "org.python.", "org.slf4j.", "org.springframework.", "org.yaml.snakeyaml.",
-                    "scala."));
+                    "org.postgresql.", "org.python.", "org.slf4j.", "org.springframework.", "org.thymeleaf.",
+                    "org.yaml.snakeyaml.", "scala."));
     private static final Set<String> ALLOWED_TYPE_REFERENCE_CLASS_NAMES =
             new HashSet<>(Arrays.asList(
-                    "org.apache.commons.text.StringEscapeUtils"));
+                    "org.apache.commons.text.StringEscapeUtils",
+                    // org.thymeleaf
+                    "org.thymeleaf.util.AggregateUtils", "org.thymeleaf.util.ArrayUtils", "org.thymeleaf.util.DateUtils",
+                    "org.thymeleaf.util.EvaluationUtils", "org.thymeleaf.util.ListUtils", "org.thymeleaf.util.MapUtils",
+                    "org.thymeleaf.util.NumberPointType", "org.thymeleaf.util.NumberUtils", "org.thymeleaf.util.ObjectUtils",
+                    "org.thymeleaf.util.SetUtils", "org.thymeleaf.util.StringUtils"));
 
 
     private static final Set<String> ALLOWED_JAVA_CLASS_NAMES;
@@ -150,7 +155,31 @@ public final class ExpressionUtils {
             new HashSet<>(Arrays.asList(
                     // java.lang
                     "java.lang.ClassLoader",
+                    // jakarta.servlet, javax.servlet
+                    "jakarta.servlet.Filter",
+                    "jakarta.servlet.Servlet",
+                    "javax.servlet.Filter",
+                    "javax.servlet.Servlet",
                     // org.thymeleaf
+                    "org.thymeleaf.ITemplateEngine",
+                    "org.thymeleaf.IEngineConfiguration",
+                    "org.thymeleaf.cache.ICache",
+                    "org.thymeleaf.cache.ICacheManager",
+                    "org.thymeleaf.context.IEngineContextFactory",
+                    "org.thymeleaf.dialect.IDialect",
+                    "org.thymeleaf.engine.TemplateManager",
+                    "org.thymeleaf.expression.IExpressionObjectFactory",
+                    "org.thymeleaf.linkbuilder.ILinkBuilder",
+                    "org.thymeleaf.messageresolver.IMessageResolver",
+                    "org.thymeleaf.postprocessor.IPostProcessor",
+                    "org.thymeleaf.preprocessor.IPreProcessor",
+                    "org.thymeleaf.processor.IProcessor",
+                    "org.thymeleaf.templateparser.ITemplateParser",
+                    "org.thymeleaf.templateparser.markup.decoupled.IDecoupledTemplateLogicResolver",
+                    "org.thymeleaf.templateresolver.ITemplateResolver",
+                    "org.thymeleaf.templateresolver.TemplateResolution",
+                    "org.thymeleaf.templateresource.ITemplateResource",
+                    "org.thymeleaf.standard.expression.IStandardExpression",
                     "org.thymeleaf.standard.expression.IStandardVariableExpressionEvaluator",
                     "org.thymeleaf.standard.expression.IStandardExpressionParser",
                     "org.thymeleaf.standard.expression.IStandardConversionService",
@@ -159,9 +188,31 @@ public final class ExpressionUtils {
                     "org.thymeleaf.spring6.context.IThymeleafRequestContext",
                     "org.thymeleaf.spring6.expression.IThymeleafEvaluationContext",
                     // org.springframework
-                    "org.springframework.web.servlet.support.RequestContext",
+                    "org.springframework.beans.TypeConverter",
+                    "org.springframework.beans.factory.BeanFactory",
+                    "org.springframework.core.convert.ConversionService",
+                    "org.springframework.core.io.ResourceLoader",
+                    "org.springframework.core.task.TaskExecutor",
+                    "org.springframework.expression.EvaluationContext",
+                    "org.springframework.expression.Expression",
+                    "org.springframework.expression.ExpressionParser",
+                    "org.springframework.http.server.reactive.HttpHandler",
+                    "org.springframework.scheduling.TaskScheduler",
+                    "org.springframework.web.reactive.HandlerAdapter",
+                    "org.springframework.web.reactive.HandlerMapping",
                     "org.springframework.web.reactive.result.view.RequestContext",
-                    "org.springframework.core.io.ResourceLoader"));
+                    "org.springframework.web.reactive.result.view.View",
+                    "org.springframework.web.reactive.result.view.ViewResolver",
+                    "org.springframework.web.server.WebFilter",
+                    "org.springframework.web.server.WebHandler",
+                    "org.springframework.web.servlet.HandlerAdapter",
+                    "org.springframework.web.servlet.HandlerMapping",
+                    "org.springframework.web.servlet.View",
+                    "org.springframework.web.servlet.ViewResolver",
+                    "org.springframework.web.servlet.support.RequestContext",
+                    // org.springframework.boot
+                    "org.springframework.boot.web.server.WebServer",
+                    "org.springframework.boot.web.server.WebServerFactory"));
     private static final Set<Class<?>> BLOCKED_MEMBER_CALL_JAVA_SUPERS;
 
     private static final Set<String> ALLOWED_CLASS_METHODS =
@@ -177,9 +228,11 @@ public final class ExpressionUtils {
         ALLOWED_JAVA_SUPERS_NAMES = ALLOWED_JAVA_SUPERS.stream().map(Class::getName).collect(Collectors.toSet());
         BLOCKED_MEMBER_CALL_JAVA_SUPERS = BLOCKED_MEMBER_CALL_JAVA_SUPERS_NAMES.stream().
                 map(className -> {
+                    // Some of these classes can be present but not loadable (e.g. classes for Spring MVC or WebFlux
+                    // views in applications that only include one of them), so loading errors are also tolerated.
                     try {
-                        return Optional.of(Class.forName(className));
-                    } catch (final ClassNotFoundException e) {
+                        return Optional.of(Class.forName(className, false, ExpressionUtils.class.getClassLoader()));
+                    } catch (final ClassNotFoundException | LinkageError e) {
                         return Optional.<Class<?>>empty();
                     }
                 }).filter(Optional::isPresent).map(Optional::get).collect(Collectors.toSet());

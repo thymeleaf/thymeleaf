@@ -1,8 +1,8 @@
 %TEMPLATE_MODE HTML
 # ------------------------------------------------------------
 %INPUT
-<p th:text="${@org.thymeleaf.TemplateEngine@TIMER_LOGGER_NAME}">NOT ALLOWED</p>
-<p th:utext="${@org.thymeleaf.TemplateEngine@TIMER_LOGGER_NAME}">NOT ALLOWED</p>
+<p th:text="${@org.thymeleaf.util.NumberPointType@COMMA}">NOT ALLOWED</p>
+<p th:utext="${@org.thymeleaf.util.NumberPointType@COMMA}">NOT ALLOWED</p>
 # ------------------------------------------------------------
 %EXCEPTION org.thymeleaf.exceptions.TemplateProcessingException
 %EXCEPTION_MESSAGE_PATTERN (.*)\Qforbidden in this context\E(.*)

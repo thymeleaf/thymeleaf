@@ -73,7 +73,7 @@ public final class ExpressionUtilsTest {
 
     @Test
     public void typeBlockedForTypeReferenceTest() {
-        Assertions.assertFalse(isTypeBlockedForTypeReference("org.thymeleaf.X"));
+        Assertions.assertTrue(isTypeBlockedForTypeReference("org.thymeleaf.X"));
         Assertions.assertTrue(isTypeBlockedForTypeReference("org.springframework.X"));
         Assertions.assertTrue(isTypeBlockedForTypeReference("org.springframework.cglib.X"));
         Assertions.assertTrue(isTypeBlockedForTypeReference("org.springframework.aot.X"));
@@ -159,7 +159,7 @@ public final class ExpressionUtilsTest {
 
     @Test
     public void typeAllowedTest() {
-        Assertions.assertTrue(!isTypeForbidden("org.thymeleaf.X"));
+        Assertions.assertFalse(!isTypeForbidden("org.thymeleaf.X"));
         Assertions.assertFalse(!isTypeForbidden("org.springframework.X"));
         Assertions.assertFalse(!isTypeForbidden("org.springframework.cglib.X"));
         Assertions.assertFalse(!isTypeForbidden("org.springframework.aot.X"));
@@ -241,7 +241,7 @@ public final class ExpressionUtilsTest {
 
     @Test
     public void memberAllowedForTypeTest() {
-        Assertions.assertTrue(!isMemberForbiddenForInstanceOfType(TemplateEngine.class, "someMethod"));
+        Assertions.assertFalse(!isMemberForbiddenForInstanceOfType(TemplateEngine.class, "someMethod"));
         Assertions.assertTrue(!isMemberForbiddenForInstanceOfType(createTestProxy().getClass(), "someMethod"));
         Assertions.assertTrue(!isMemberForbiddenForInstanceOfType(Integer.class, "someMethod"));
         Assertions.assertTrue(!isMemberForbiddenForInstanceOfType(Temporal.class, "someMethod"));
