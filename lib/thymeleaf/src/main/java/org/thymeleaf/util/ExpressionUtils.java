@@ -20,6 +20,7 @@
 
 package org.thymeleaf.util;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Method;
@@ -114,7 +115,25 @@ public final class ExpressionUtils {
                     "org.javassist.", "org.jboss.", "org.jetbrains.kotlin.", "org.jruby.", "org.junit.",
                     "org.mariadb.", "org.mockito.", "org.mortbay.jetty.", "org.objectweb.asm.", "org.objenesis.",
                     "org.postgresql.", "org.python.", "org.slf4j.", "org.springframework.", "org.thymeleaf.",
-                    "org.yaml.snakeyaml.", "scala."));
+                    "org.yaml.snakeyaml.", "scala.",
+                    // expression, scripting and template engines
+                    "bsh.", "clojure.", "de.odysseus.el.", "freemarker.", "org.apache.commons.jexl.",
+                    "org.apache.commons.jexl2.", "org.apache.commons.jexl3.", "org.apache.commons.jxpath.",
+                    "org.apache.groovy.", "org.apache.ibatis.", "org.apache.velocity.", "org.codehaus.commons.",
+                    "org.codehaus.janino.", "org.graalvm.", "org.mozilla.javascript.", "org.mvel2.", "org.mybatis.",
+                    "org.openjdk.nashorn.",
+                    // processes and files
+                    "org.HdrHistogram.", "org.apache.commons.compress.", "org.apache.commons.exec.",
+                    "org.apache.commons.fileupload.", "org.apache.commons.fileupload2.", "org.apache.jasper.",
+                    "org.apache.juli.", "org.apache.taglibs.",
+                    // HTTP clients
+                    "io.micrometer.", "okhttp3.", "org.apache.hc.", "org.apache.http.", "reactor.",
+                    // data access
+                    "com.alibaba.druid.", "com.mchange.", "liquibase.", "org.apache.commons.dbcp.", "org.flywaydb.",
+                    "org.jdbi.", "org.jooq.",
+                    // serialization and XML
+                    "com.alibaba.fastjson.", "com.alibaba.fastjson2.", "com.thoughtworks.xstream.", "net.sf.saxon.",
+                    "org.apache.xalan.", "org.apache.xerces.", "org.codehaus.jackson.", "org.dom4j."));
     private static final Set<String> ALLOWED_TYPE_REFERENCE_CLASS_NAMES =
             new HashSet<>(Arrays.asList(
                     "org.apache.commons.text.StringEscapeUtils",
@@ -168,9 +187,13 @@ public final class ExpressionUtils {
                     // java.lang
                     "java.lang.ClassLoader",
                     // jakarta.servlet, javax.servlet
+                    "jakarta.servlet.AsyncContext",
                     "jakarta.servlet.Filter",
+                    "jakarta.servlet.RequestDispatcher",
                     "jakarta.servlet.Servlet",
+                    "javax.servlet.AsyncContext",
                     "javax.servlet.Filter",
+                    "javax.servlet.RequestDispatcher",
                     "javax.servlet.Servlet",
                     // org.thymeleaf
                     "org.thymeleaf.ITemplateEngine",
@@ -181,8 +204,10 @@ public final class ExpressionUtils {
                     "org.thymeleaf.dialect.IDialect",
                     "org.thymeleaf.engine.TemplateManager",
                     "org.thymeleaf.expression.IExpressionObjectFactory",
+                    "org.thymeleaf.inline.IInliner",
                     "org.thymeleaf.linkbuilder.ILinkBuilder",
                     "org.thymeleaf.messageresolver.IMessageResolver",
+                    "org.thymeleaf.model.IModelFactory",
                     "org.thymeleaf.postprocessor.IPostProcessor",
                     "org.thymeleaf.preprocessor.IPreProcessor",
                     "org.thymeleaf.processor.IProcessor",
@@ -430,20 +455,30 @@ public final class ExpressionUtils {
                         "getMimeType", "getMinorVersion", "getRequestCharacterEncoding", "getResponseCharacterEncoding",
                         "getServerInfo", "getServletContextName", "getSessionTimeout", "getVirtualServerName"));
         allowed.put("org.springframework.context.MessageSource", Collections.singleton("getMessage"));
+        allowed.put("com.google.gson.Gson", new HashSet<>(Arrays.asList("toJson", "toJsonTree")));
         allowed.put("jakarta.servlet.ServletContext", servletContextMethods);
         allowed.put("javax.servlet.ServletContext", servletContextMethods);
         ALLOWED_MEMBER_CALLS_BY_TYPE_NAME = Collections.unmodifiableMap(allowed);
         final Map<String,Set<String>> blocked = new HashMap<>();
         blocked.put("org.thymeleaf.web.IWebApplication",
-                new HashSet<>(Arrays.asList("getResourceAsStream", "removeAttribute", "resourceExists", "setAttributeValue")));
+                new HashSet<>(Arrays.asList(
+                        "getResource", "getResourceAsStream", "removeAttribute", "resourceExists", "setAttributeValue")));
         blocked.put("org.thymeleaf.web.IWebSession", new HashSet<>(Arrays.asList("removeAttribute", "setAttributeValue")));
+        blocked.put("org.thymeleaf.web.IWebExchange", new HashSet<>(Arrays.asList("removeAttribute", "setAttributeValue")));
+        blocked.put("java.lang.AutoCloseable", Collections.singleton("close"));
+        blocked.put("org.springframework.beans.factory.DisposableBean", Collections.singleton("destroy"));
+        blocked.put("org.springframework.beans.factory.InitializingBean", Collections.singleton("afterPropertiesSet"));
+        blocked.put("org.springframework.context.Lifecycle", new HashSet<>(Arrays.asList("start", "stop")));
+        blocked.put("org.springframework.context.LifecycleProcessor", new HashSet<>(Arrays.asList("onClose", "onRefresh")));
+        blocked.put("org.springframework.security.core.Authentication", Collections.singleton("setAuthenticated"));
+        blocked.put("org.springframework.security.core.CredentialsContainer", Collections.singleton("eraseCredentials"));
         blocked.put("org.springframework.web.multipart.MultipartFile", Collections.singleton("transferTo"));
         blocked.put("org.springframework.http.codec.multipart.Part", Collections.singleton("delete"));
         blocked.put("org.springframework.http.codec.multipart.FilePart", new HashSet<>(Arrays.asList("delete", "transferTo")));
         blocked.put("org.springframework.web.server.WebSession",
                 new HashSet<>(Arrays.asList("changeSessionId", "invalidate", "save", "setMaxIdleTime", "start")));
         blocked.put("org.springframework.web.server.ServerWebExchange",
-                new HashSet<>(Arrays.asList("cleanupMultipart", "getFormData", "getMultipartData", "mutate")));
+                new HashSet<>(Arrays.asList("checkNotModified", "cleanupMultipart", "getFormData", "getMultipartData", "mutate")));
         blocked.put("org.springframework.http.server.reactive.ServerHttpRequest",
                 new HashSet<>(Arrays.asList("getBody", "mutate")));
         blocked.put("org.springframework.http.server.reactive.ServerHttpResponse",
@@ -732,6 +767,27 @@ public final class ExpressionUtils {
 
     /**
      * <p>
+     *   Determines whether a member of the specified target is forbidden by the rules that apply to specific
+     *   types (as opposed to the rules that apply to whole packages, which are only considered by
+     *   {@link #isMemberForbidden(Object, String)}).
+     * </p>
+     *
+     * @param target the target object (can be null).
+     * @param memberName the name of the member.
+     * @return whether the member is forbidden by a type-specific rule.
+     * @since 3.1.8
+     */
+    public static boolean isMemberForbiddenForType(final Object target, final String memberName) {
+        Validate.notNull(memberName, "Member name cannot be null");
+        if (target == null || target instanceof Class<?>) {
+            return false;
+        }
+        return MEMBER_CALL_RULES.get(target.getClass()).isMemberForbiddenForType(normalize(memberName, false));
+    }
+
+
+    /**
+     * <p>
      *   Determines whether access to any members of the specified target is forbidden when expressions are
      *   executed in restricted mode (i.e. with restricted variable access). This applies to objects that
      *   are part of the web server or web framework infrastructure (requests, responses, sessions, application
@@ -846,10 +902,38 @@ public final class ExpressionUtils {
     }
 
 
-    // Spring Boot's actuator and auto-configuration classes (including their configuration properties)
+    // Spring Boot's actuator and auto-configuration classes (including their configuration properties), and
+    // Spring Cloud's context management classes
     private static boolean isBootInternalTypeName(final String typeName) {
-        return typeName.startsWith("org.springframework.boot.")
-                && (typeName.startsWith("org.springframework.boot.actuate.") || typeName.contains(".autoconfigure."));
+        if (typeName.startsWith("org.springframework.boot.")) {
+            return typeName.startsWith("org.springframework.boot.actuate.") || typeName.contains(".autoconfigure.");
+        }
+        return typeName.startsWith("org.springframework.cloud.context.")
+                || typeName.startsWith("org.springframework.cloud.endpoint.");
+    }
+
+
+    // Also actuator endpoints and the configuration properties of auto-configurations, whatever their package
+    private static boolean isBootInternalType(final Class<?> type) {
+        final String typeName = type.getName();
+        if (isBootInternalTypeName(typeName)) {
+            return true;
+        }
+        try {
+            for (final Annotation annotation : type.getDeclaredAnnotations()) {
+                final String annotationName = annotation.annotationType().getName();
+                if (annotationName.startsWith("org.springframework.boot.actuate.endpoint.")) {
+                    return true;
+                }
+                if (typeName.contains(".autoconfigure.")
+                        && annotationName.equals("org.springframework.boot.context.properties.ConfigurationProperties")) {
+                    return true;
+                }
+            }
+        } catch (final RuntimeException | LinkageError e) {
+            // Annotations that cannot be read are ignored
+        }
+        return false;
     }
 
 
@@ -926,6 +1010,7 @@ public final class ExpressionUtils {
         private final Class<?> type;
         // Results are cached per member name, up to a limit (member names come from template code)
         private final ConcurrentHashMap<String,Boolean> results = new ConcurrentHashMap<>();
+        private final ConcurrentHashMap<String,Boolean> typeResults = new ConcurrentHashMap<>();
 
         MemberCallRules(final Class<?> type) {
 
@@ -976,7 +1061,7 @@ public final class ExpressionUtils {
 
             boolean bootInternal = false;
             for (Class<?> c = type; c != null && !bootInternal; c = c.getSuperclass()) {
-                bootInternal = isBootInternalTypeName(c.getName());
+                bootInternal = isBootInternalType(c);
             }
             this.bootInternal = bootInternal;
 
@@ -996,6 +1081,21 @@ public final class ExpressionUtils {
             }
             this.servletApiMethods = servletApiMethods;
 
+        }
+
+        boolean isMemberForbiddenForType(final String memberName) {
+            final Boolean cached = this.typeResults.get(memberName);
+            if (cached != null) {
+                return cached.booleanValue();
+            }
+            final boolean result =
+                    isForbidden(memberName)
+                    || (isTypeBlockedForMemberCalls(this.type) && !ALLOWED_JAVA_CLASSES.contains(this.type)
+                            && !isDeclaredInAllowedSuper(this.type, memberName));
+            if (this.typeResults.size() < MAX_CACHED_MEMBER_RESULTS_PER_TYPE) {
+                this.typeResults.put(memberName, Boolean.valueOf(result));
+            }
+            return result;
         }
 
         boolean isMemberForbidden(final String memberName) {

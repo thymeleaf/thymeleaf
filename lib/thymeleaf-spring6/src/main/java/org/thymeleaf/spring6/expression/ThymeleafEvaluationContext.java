@@ -21,12 +21,16 @@ package org.thymeleaf.spring6.expression;
 
 import java.io.InputStream;
 import java.io.Reader;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 
@@ -368,6 +372,179 @@ public final class ThymeleafEvaluationContext
 
 
 
+    // The headers, cookies, parameters and attribute maps that requests, responses, web exchanges and web sessions
+    // return are made available to expressions as read-only views or copies
+    static final class ReadOnlyValues {
+
+        private static final boolean WEB_PRESENT =
+                ClassUtils.isPresent(
+                        "org.springframework.web.server.ServerWebExchange", ThymeleafEvaluationContext.class.getClassLoader());
+        private static final boolean SERVLET_PRESENT =
+                ClassUtils.isPresent(
+                        "jakarta.servlet.http.HttpServletResponse", ThymeleafEvaluationContext.class.getClassLoader());
+        private static final Set<String> PROPERTY_NAMES =
+                Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+                        "headers", "cookies", "attributes", "headernames",
+                        "getheaders", "getcookies", "getattributes", "getheadernames")));
+        // The values of attributes are objects of the application
+        private static final Set<String> ATTRIBUTE_VALUE_METHOD_NAMES =
+                Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+                        "getAttribute", "getAttributeOrDefault", "getRequiredAttribute")));
+
+        static TypedValue of(final Object target, final String name, final TypedValue value) {
+            if (target == null || value == null || value.getValue() == null || ATTRIBUTE_VALUE_METHOD_NAMES.contains(name)) {
+                return value;
+            }
+            Object readOnlyValue = value.getValue();
+            if (WEB_PRESENT) {
+                readOnlyValue = WebValues.toReadOnly(target, readOnlyValue);
+            }
+            if (SERVLET_PRESENT) {
+                readOnlyValue = ServletValues.toReadOnly(target, readOnlyValue);
+            }
+            return (readOnlyValue == value.getValue() ? value : new TypedValue(readOnlyValue));
+        }
+
+        // Accessors are cached in parsed expressions and can be later applied to targets of other types, so
+        // properties are also selected by name
+        static boolean isReadOnlyValueProperty(final Object target, final String name) {
+            if (target == null || name == null || (!WEB_PRESENT && !SERVLET_PRESENT)) {
+                return false;
+            }
+            return PROPERTY_NAMES.contains(name.toLowerCase(Locale.ROOT))
+                    || (WEB_PRESENT && WebValues.isTarget(target)) || (SERVLET_PRESENT && ServletValues.isTarget(target));
+        }
+
+        private static Object toReadOnly(final Object value) {
+            if (value instanceof List) {
+                return Collections.unmodifiableList((List<?>) value);
+            }
+            if (value instanceof Set) {
+                return Collections.unmodifiableSet((Set<?>) value);
+            }
+            if (value instanceof Collection) {
+                return Collections.unmodifiableCollection((Collection<?>) value);
+            }
+            if (value instanceof Map) {
+                final Map<?,?> map = (Map<?,?>) value;
+                for (final Object mapValue : map.values()) {
+                    if (mapValue instanceof Object[]) {
+                        return toReadOnlyArrayValueMap(map);
+                    }
+                }
+                return Collections.unmodifiableMap(map);
+            }
+            if (value instanceof Object[]) {
+                return ((Object[]) value).clone();
+            }
+            return value;
+        }
+
+        private static Map<Object,Object> toReadOnlyArrayValueMap(final Map<?,?> map) {
+            final Map<Object,Object> copy = new LinkedHashMap<>(map.size() + 1, 1.0f);
+            for (final Map.Entry<?,?> entry : map.entrySet()) {
+                final Object entryValue = entry.getValue();
+                copy.put(entry.getKey(), (entryValue instanceof Object[] ? ((Object[]) entryValue).clone() : entryValue));
+            }
+            return Collections.unmodifiableMap(copy);
+        }
+
+        private ReadOnlyValues() {
+            super();
+        }
+
+        // Only loaded when Spring Web is present
+        private static final class WebValues {
+
+            static boolean isTarget(final Object target) {
+                return target instanceof org.springframework.http.server.reactive.ServerHttpRequest
+                        || target instanceof org.springframework.http.server.reactive.ServerHttpResponse
+                        || target instanceof org.springframework.web.server.ServerWebExchange
+                        || target instanceof org.springframework.web.server.WebSession;
+            }
+
+            @SuppressWarnings("unchecked")
+            static Object toReadOnly(final Object target, final Object value) {
+                if (!isTarget(target)) {
+                    return value;
+                }
+                if (value instanceof org.springframework.http.HttpHeaders) {
+                    return org.springframework.http.HttpHeaders.readOnlyHttpHeaders(
+                            (org.springframework.http.HttpHeaders) value);
+                }
+                if (value instanceof org.springframework.util.MultiValueMap) {
+                    return org.springframework.util.CollectionUtils.unmodifiableMultiValueMap(
+                            (org.springframework.util.MultiValueMap<Object,Object>) value);
+                }
+                return ReadOnlyValues.toReadOnly(value);
+            }
+
+            private WebValues() {
+                super();
+            }
+
+        }
+
+        // Only loaded when the Servlet API is present
+        private static final class ServletValues {
+
+            static boolean isTarget(final Object target) {
+                return target instanceof jakarta.servlet.ServletRequest || target instanceof jakarta.servlet.ServletResponse;
+            }
+
+            static Object toReadOnly(final Object target, final Object value) {
+                return (isTarget(target) ? ReadOnlyValues.toReadOnly(value) : value);
+            }
+
+            private ServletValues() {
+                super();
+            }
+
+        }
+
+    }
+
+
+    static final class ReadOnlyValuePropertyAccessor implements PropertyAccessor {
+
+        private final PropertyAccessor accessor;
+
+        ReadOnlyValuePropertyAccessor(final PropertyAccessor accessor) {
+            super();
+            this.accessor = accessor;
+        }
+
+        @Override
+        public Class<?>[] getSpecificTargetClasses() {
+            return this.accessor.getSpecificTargetClasses();
+        }
+
+        @Override
+        public boolean canRead(final EvaluationContext context, final Object target, final String name) throws AccessException {
+            return this.accessor.canRead(context, target, name);
+        }
+
+        @Override
+        public TypedValue read(final EvaluationContext context, final Object target, final String name) throws AccessException {
+            return ReadOnlyValues.of(target, name, this.accessor.read(context, target, name));
+        }
+
+        @Override
+        public boolean canWrite(final EvaluationContext context, final Object target, final String name) throws AccessException {
+            return this.accessor.canWrite(context, target, name);
+        }
+
+        @Override
+        public void write(
+                final EvaluationContext context, final Object target, final String name, final Object newValue)
+                throws AccessException {
+            this.accessor.write(context, target, name, newValue);
+        }
+
+    }
+
+
+
     static final class ThymeleafEvaluationContextACLTypeLocator implements TypeLocator {
 
         private final TypeLocator typeLocator;
@@ -477,7 +654,7 @@ public final class ThymeleafEvaluationContext
                             "get" + Character.toUpperCase(name.charAt(0)) + name.substring(1);
 
                 if (isMemberForbidden(targetObject, methodEquiv)
-                        || (isMemberForbidden(targetObject, name) && isPublicField(targetObject, name))) {
+                        || (isMemberForbidden(targetObject, name) && isPublicFieldOrMethod(targetObject, name))) {
                     throw new EvaluationException(
                             String.format(
                                     "Accessing member '%s' is forbidden for type '%s' in this expression context.",
@@ -495,17 +672,37 @@ public final class ThymeleafEvaluationContext
 
         }
 
-        // Properties can also be read from public fields, which are checked by their own names
-        private static boolean isPublicField(final Object target, final String name) {
+        @Override
+        public TypedValue read(final EvaluationContext context, final Object target, final String name) throws AccessException {
+            return ReadOnlyValues.of(target, name, super.read(context, target, name));
+        }
+
+        @Override
+        public PropertyAccessor createOptimalAccessor(final EvaluationContext context, final Object target, final String name) {
+            final PropertyAccessor accessor = super.createOptimalAccessor(context, target, name);
+            if (ReadOnlyValues.isReadOnlyValueProperty(target, name)) {
+                return new ReadOnlyValuePropertyAccessor(accessor);
+            }
+            return accessor;
+        }
+
+        // Properties can also be read from public fields and from methods with the name of the property, which
+        // are checked by their own names
+        private static boolean isPublicFieldOrMethod(final Object target, final String name) {
             if (target == null || target instanceof Class<?>) {
                 return false;
             }
-            try {
-                target.getClass().getField(name);
-                return true;
-            } catch (final NoSuchFieldException | SecurityException e) {
-                return false;
+            for (final Method method : target.getClass().getMethods()) {
+                if (method.getParameterCount() == 0 && method.getName().equals(name)) {
+                    return true;
+                }
             }
+            for (final Field field : target.getClass().getFields()) {
+                if (field.getName().equals(name)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private boolean isMemberForbidden(final Object target, final String memberName) {
@@ -614,7 +811,7 @@ public final class ThymeleafEvaluationContext
             public TypedValue execute(
                     final EvaluationContext context, final Object target, final Object... arguments) throws AccessException {
                 checkMemberCallAllowed(context, target, this.name);
-                return this.methodExecutor.execute(context, target, arguments);
+                return ReadOnlyValues.of(target, this.name, this.methodExecutor.execute(context, target, arguments));
             }
 
         }

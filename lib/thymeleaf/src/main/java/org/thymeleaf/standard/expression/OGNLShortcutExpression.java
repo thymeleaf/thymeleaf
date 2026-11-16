@@ -49,6 +49,7 @@ import org.thymeleaf.cache.ExpressionCacheKey;
 import org.thymeleaf.cache.ICache;
 import org.thymeleaf.cache.ICacheManager;
 import org.thymeleaf.context.IContext;
+import org.thymeleaf.util.ExpressionUtils;
 
 /**
  *
@@ -208,6 +209,11 @@ final class OGNLShortcutExpression {
 
         if (readMethod == null) {
             // The property name does not match any getter methods - better let OGNL decide what to do
+            throw new OGNLShortcutExpressionNotApplicableException();
+        }
+
+        if (ExpressionUtils.isMemberForbiddenForType(target, readMethod.getName())) {
+            // Better let OGNL (and its member access checks) take care of this
             throw new OGNLShortcutExpressionNotApplicableException();
         }
 

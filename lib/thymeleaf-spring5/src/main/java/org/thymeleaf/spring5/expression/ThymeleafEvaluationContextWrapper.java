@@ -179,7 +179,11 @@ public final class ThymeleafEvaluationContextWrapper implements IThymeleafEvalua
         if (this.variableAccessRestricted) {
             return this.restrictedModeContext.getBeanResolver();
         }
-        return this.delegate.getBeanResolver();
+        final BeanResolver beanResolver = this.delegate.getBeanResolver();
+        if (beanResolver == null || beanResolver instanceof ThymeleafEvaluationContext.ThymeleafBeanResolver) {
+            return beanResolver;
+        }
+        return new ThymeleafEvaluationContext.ThymeleafBeanResolver(beanResolver);
     }
 
     public void setVariable(final String name, final Object value) {
