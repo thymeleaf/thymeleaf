@@ -477,7 +477,7 @@ public final class ThymeleafEvaluationContext
                             "get" + Character.toUpperCase(name.charAt(0)) + name.substring(1);
 
                 if (isMemberForbidden(targetObject, methodEquiv)
-                        || (isPublicField(targetObject, name) && isMemberForbidden(targetObject, name))) {
+                        || (isMemberForbidden(targetObject, name) && isPublicField(targetObject, name))) {
                     throw new EvaluationException(
                             String.format(
                                     "Accessing member '%s' is forbidden for type '%s' in this expression context.",
