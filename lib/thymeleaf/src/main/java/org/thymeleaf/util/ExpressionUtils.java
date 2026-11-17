@@ -767,27 +767,6 @@ public final class ExpressionUtils {
 
     /**
      * <p>
-     *   Determines whether a member of the specified target is forbidden by the rules that apply to specific
-     *   types (as opposed to the rules that apply to whole packages, which are only considered by
-     *   {@link #isMemberForbidden(Object, String)}).
-     * </p>
-     *
-     * @param target the target object (can be null).
-     * @param memberName the name of the member.
-     * @return whether the member is forbidden by a type-specific rule.
-     * @since 3.1.8
-     */
-    public static boolean isMemberForbiddenForType(final Object target, final String memberName) {
-        Validate.notNull(memberName, "Member name cannot be null");
-        if (target == null || target instanceof Class<?>) {
-            return false;
-        }
-        return MEMBER_CALL_RULES.get(target.getClass()).isMemberForbiddenForType(normalize(memberName, false));
-    }
-
-
-    /**
-     * <p>
      *   Determines whether access to any members of the specified target is forbidden when expressions are
      *   executed in restricted mode (i.e. with restricted variable access). This applies to objects that
      *   are part of the web server or web framework infrastructure (requests, responses, sessions, application
@@ -1010,7 +989,6 @@ public final class ExpressionUtils {
         private final Class<?> type;
         // Results are cached per member name, up to a limit (member names come from template code)
         private final ConcurrentHashMap<String,Boolean> results = new ConcurrentHashMap<>();
-        private final ConcurrentHashMap<String,Boolean> typeResults = new ConcurrentHashMap<>();
 
         MemberCallRules(final Class<?> type) {
 
@@ -1081,21 +1059,6 @@ public final class ExpressionUtils {
             }
             this.servletApiMethods = servletApiMethods;
 
-        }
-
-        boolean isMemberForbiddenForType(final String memberName) {
-            final Boolean cached = this.typeResults.get(memberName);
-            if (cached != null) {
-                return cached.booleanValue();
-            }
-            final boolean result =
-                    isForbidden(memberName)
-                    || (isTypeBlockedForMemberCalls(this.type) && !ALLOWED_JAVA_CLASSES.contains(this.type)
-                            && !isDeclaredInAllowedSuper(this.type, memberName));
-            if (this.typeResults.size() < MAX_CACHED_MEMBER_RESULTS_PER_TYPE) {
-                this.typeResults.put(memberName, Boolean.valueOf(result));
-            }
-            return result;
         }
 
         boolean isMemberForbidden(final String memberName) {

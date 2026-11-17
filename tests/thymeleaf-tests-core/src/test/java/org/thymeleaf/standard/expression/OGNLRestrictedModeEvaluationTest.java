@@ -38,8 +38,11 @@ public class OGNLRestrictedModeEvaluationTest {
             return "NAME";
         }
 
-        public Thread getThread() {
-            return Thread.currentThread();
+        public jakarta.servlet.http.HttpServletRequest getRequest() {
+            return (jakarta.servlet.http.HttpServletRequest) java.lang.reflect.Proxy.newProxyInstance(
+                    OGNLRestrictedModeEvaluationTest.class.getClassLoader(),
+                    new Class<?>[] { jakarta.servlet.http.HttpServletRequest.class },
+                    (proxy, method, args) -> (method.getReturnType() == String.class ? "GET" : null));
         }
 
     }
@@ -92,13 +95,13 @@ public class OGNLRestrictedModeEvaluationTest {
                 templateEngine.process("<p th:text=\"${holder.name}\">..</p>", context()));
         Assertions.assertEquals("<p>NAME</p>",
                 templateEngine.process("<p th:utext=\"${holder.name}\">..</p>", context()));
-        templateEngine.process("<p th:text=\"${holder.thread.name}\">..</p>", context());
+        templateEngine.process("<p th:text=\"${holder.request.method}\">..</p>", context());
         assertForbiddenMember(Assertions.assertThrows(Exception.class, () ->
-                templateEngine.process("<p th:utext=\"${holder.thread.name}\">..</p>", context())));
+                templateEngine.process("<p th:utext=\"${holder.request.method}\">..</p>", context())));
         // Same expression object for both attributes
         assertForbiddenMember(Assertions.assertThrows(Exception.class, () ->
                 templateEngine.process(
-                        "<p th:text=\"${holder.thread.name}\">..</p><p th:utext=\"${holder.thread.name}\">..</p>",
+                        "<p th:text=\"${holder.request.method}\">..</p><p th:utext=\"${holder.request.method}\">..</p>",
                         context())));
     }
 
@@ -107,14 +110,14 @@ public class OGNLRestrictedModeEvaluationTest {
     public void testRestrictedModeBeforeNormalMode() {
         final TemplateEngine templateEngine = templateEngine();
         assertForbiddenMember(Assertions.assertThrows(Exception.class, () ->
-                templateEngine.process("<p th:utext=\"${holder.thread.name}\">..</p>", context())));
+                templateEngine.process("<p th:utext=\"${holder.request.method}\">..</p>", context())));
         try {
-            templateEngine.process("<p th:text=\"${holder.thread.name}\">..</p>", context());
+            templateEngine.process("<p th:text=\"${holder.request.method}\">..</p>", context());
         } catch (final Exception ignored) {
             // The result in non-restricted mode depends on whether the expression was already parsed
         }
         assertForbiddenMember(Assertions.assertThrows(Exception.class, () ->
-                templateEngine.process("<p th:utext=\"${holder.thread.name}\">..</p>", context())));
+                templateEngine.process("<p th:utext=\"${holder.request.method}\">..</p>", context())));
     }
 
 }

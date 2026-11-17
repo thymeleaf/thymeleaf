@@ -99,9 +99,9 @@ final class OGNLShortcutExpression {
             if (target instanceof Class<?>) {
 
                 // Because of the way OGNL works, the "OgnlRuntime.getTargetClass(...)" of a Class object is the class
-                // object itself, so we might be trying to apply a PropertyAccessor to a Class instead of a real object,
-                // something we avoid by means of this shortcut
-                target = getObjectProperty(expressionCache, propertyName, target);
+                // object itself, so the properties of Class objects would be looked up (and cached) as properties of
+                // the class they represent. Better let OGNL take care of these.
+                throw new OGNLShortcutExpressionNotApplicableException();
 
             } else if (OGNLContextPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
 
@@ -197,6 +197,11 @@ final class OGNLShortcutExpression {
                 for (final PropertyDescriptor propertyDescriptor : propertyDescriptors) {
                     if (propertyDescriptor.getName().equals(propertyName)) {
                         readMethod = propertyDescriptor.getReadMethod();
+                        // Only methods that pass these checks are cached, as the result only depends on the class
+                        if (readMethod != null && ExpressionUtils.isMemberForbidden(target, readMethod.getName())) {
+                            // Better let OGNL (and its member access checks) take care of this
+                            throw new OGNLShortcutExpressionNotApplicableException();
+                        }
                         if (readMethod != null && expressionCache != null) {
                             expressionCache.put(cacheKey, readMethod);
                         }
@@ -209,11 +214,6 @@ final class OGNLShortcutExpression {
 
         if (readMethod == null) {
             // The property name does not match any getter methods - better let OGNL decide what to do
-            throw new OGNLShortcutExpressionNotApplicableException();
-        }
-
-        if (ExpressionUtils.isMemberForbiddenForType(target, readMethod.getName())) {
-            // Better let OGNL (and its member access checks) take care of this
             throw new OGNLShortcutExpressionNotApplicableException();
         }
 
