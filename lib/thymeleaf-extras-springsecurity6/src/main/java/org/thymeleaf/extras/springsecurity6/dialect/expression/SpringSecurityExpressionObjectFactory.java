@@ -27,7 +27,9 @@ import org.springframework.security.core.Authentication;
 import org.thymeleaf.context.IExpressionContext;
 import org.thymeleaf.expression.IExpressionObjectFactory;
 import org.thymeleaf.extras.springsecurity6.auth.AuthUtils;
+import org.thymeleaf.expression.IExpressionObjects;
 import org.thymeleaf.extras.springsecurity6.auth.Authorization;
+import org.thymeleaf.extras.springsecurity6.auth.RestrictedModeAuthorization;
 import org.thymeleaf.extras.springsecurity6.util.SpringVersionSpecificUtils;
 
 /**
@@ -49,6 +51,13 @@ public class SpringSecurityExpressionObjectFactory implements IExpressionObjectF
 
     public static final String AUTHENTICATION_EXPRESSION_OBJECT_NAME = "authentication";
     public static final String AUTHORIZATION_EXPRESSION_OBJECT_NAME = "authorization";
+    /**
+     * Variant of #authorization to be used by expressions executed in restricted mode.
+     *
+     * @since 3.1.8
+     */
+    public static final String RESTRICTED_AUTHORIZATION_EXPRESSION_OBJECT_NAME =
+            AUTHORIZATION_EXPRESSION_OBJECT_NAME + IExpressionObjects.RESTRICTED_NAME_MODIFIER;
 
 
 
@@ -57,7 +66,8 @@ public class SpringSecurityExpressionObjectFactory implements IExpressionObjectF
             Collections.unmodifiableSet(new LinkedHashSet<String>(java.util.Arrays.asList(
                     new String[]{
                             AUTHENTICATION_EXPRESSION_OBJECT_NAME,
-                            AUTHORIZATION_EXPRESSION_OBJECT_NAME
+                            AUTHORIZATION_EXPRESSION_OBJECT_NAME,
+                            RESTRICTED_AUTHORIZATION_EXPRESSION_OBJECT_NAME
                     }
             )));
 
@@ -100,6 +110,18 @@ public class SpringSecurityExpressionObjectFactory implements IExpressionObjectF
                         (Authentication) context.getExpressionObjects().getObject(AUTHENTICATION_EXPRESSION_OBJECT_NAME);
 
                 return new Authorization(context, authentication);
+
+            }
+            return null;
+        }
+
+        if (RESTRICTED_AUTHORIZATION_EXPRESSION_OBJECT_NAME.equals(expressionObjectName)) {
+            if (SpringVersionSpecificUtils.isWebContext(context)) {
+
+                final Authentication authentication =
+                        (Authentication) context.getExpressionObjects().getObject(AUTHENTICATION_EXPRESSION_OBJECT_NAME);
+
+                return new RestrictedModeAuthorization(context, authentication);
 
             }
             return null;

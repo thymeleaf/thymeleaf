@@ -4,4 +4,4 @@
 <p th:utext="${#authorization.context.containsVariable('one')}">..</p>
 # ------------------------------------------------------------
 %EXCEPTION org.thymeleaf.exceptions.TemplateProcessingException
-%EXCEPTION_MESSAGE_PATTERN (.*)\Qof the context object is forbidden in this context\E(.*)
+%EXCEPTION_MESSAGE_PATTERN (.*)\Qcontext object is forbidden in this context\E(.*)

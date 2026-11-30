@@ -389,11 +389,23 @@ public final class ExpressionUtils {
                 }
             };
 
+    // Types (exact class names) whose instances do not allow calls to the listed methods in restricted mode
+    private static final Map<String,Set<String>> RESTRICTED_BLOCKED_MEMBER_CALLS_BY_TYPE_NAME;
+    static {
+        final Set<String> authorizationMethods = new HashSet<>(Arrays.asList("expr", "expression", "getContext"));
+        final Map<String,Set<String>> restrictedBlocked = new HashMap<>();
+        restrictedBlocked.put("org.thymeleaf.extras.springsecurity5.auth.Authorization", authorizationMethods);
+        restrictedBlocked.put("org.thymeleaf.extras.springsecurity6.auth.Authorization", authorizationMethods);
+        RESTRICTED_BLOCKED_MEMBER_CALLS_BY_TYPE_NAME = Collections.unmodifiableMap(restrictedBlocked);
+    }
+
     // In restricted mode, these expression objects are only available through their restricted variant (if provided
     // at all), i.e. the expression object with the same name followed by IExpressionObjects.RESTRICTED_NAME_MODIFIER
     private static final Set<String> RESTRICTED_VARIANT_EXPRESSION_OBJECT_NAMES =
             Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-                    "conversions", "object")));
+                    "conversions", "object",
+                    // Provided by the Spring Security integration
+                    "authorization")));
 
     private static final Set<String> RESTRICTED_ATTRIBUTE_MAP_VARIABLE_NAMES =
             new HashSet<>(Arrays.asList("session", "application"));
@@ -782,6 +794,32 @@ public final class ExpressionUtils {
             return false;
         }
         return RESTRICTED_BLOCKED_MEMBER_CALL_TYPES.get(target.getClass()).booleanValue();
+    }
+
+
+    /**
+     * <p>
+     *   Determines whether access to the specified member of the target is forbidden when expressions are
+     *   executed in restricted mode (i.e. with restricted variable access). This includes all the cases determined
+     *   by {@link #isMemberAccessForbiddenInRestrictedMode(Object)}, and is checked in addition to
+     *   {@link #isMemberForbidden(Object, String)}.
+     * </p>
+     *
+     * @param target the target object (can be null).
+     * @param memberName the name of the member (method or field).
+     * @return whether access to the member of the target is forbidden in restricted mode.
+     * @since 3.1.8
+     */
+    public static boolean isMemberForbiddenInRestrictedMode(final Object target, final String memberName) {
+        Validate.notNull(memberName, "Member name cannot be null");
+        if (isMemberAccessForbiddenInRestrictedMode(target)) {
+            return true;
+        }
+        if (target == null || target instanceof Class<?>) {
+            return false;
+        }
+        final Set<String> blockedMembers = RESTRICTED_BLOCKED_MEMBER_CALLS_BY_TYPE_NAME.get(target.getClass().getName());
+        return blockedMembers != null && blockedMembers.contains(normalize(memberName, false));
     }
 
 

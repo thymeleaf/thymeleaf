@@ -40,7 +40,9 @@ import org.springframework.expression.TypedValue;
 import org.springframework.expression.spel.support.ReflectiveMethodResolver;
 import org.springframework.expression.spel.support.ReflectivePropertyAccessor;
 import org.springframework.expression.spel.support.SimpleEvaluationContext;
+import org.thymeleaf.context.IExpressionContext;
 import org.thymeleaf.expression.IExpressionObjects;
+import org.thymeleaf.standard.expression.StandardExpressionObjectFactory;
 import org.thymeleaf.spring5.expression.ThymeleafEvaluationContext.ThymeleafEvaluationContextACLMethodResolver;
 import org.thymeleaf.spring5.expression.ThymeleafEvaluationContext.ThymeleafEvaluationContextACLPropertyAccessor;
 import org.thymeleaf.spring5.expression.ThymeleafEvaluationContext.ThymeleafEvaluationContextACLTypeLocator;
@@ -75,6 +77,8 @@ public final class ThymeleafEvaluationContextWrapper implements IThymeleafEvalua
     private final TypeLocator typeLocator;                  // can be initialized to null if we can delegate
     private final List<MethodResolver> methodResolvers;     // can be initialized to null if we can delegate
     private final SimpleEvaluationContext restrictedModeContext;
+    // Only for wrappers created for restricted mode, which cannot leave it
+    private final IExpressionContext restrictedModeExpressionContext;
 
     private IExpressionObjects expressionObjects = null;
     private boolean variableAccessRestricted = false;
@@ -84,12 +88,23 @@ public final class ThymeleafEvaluationContextWrapper implements IThymeleafEvalua
 
 
     public ThymeleafEvaluationContextWrapper(final EvaluationContext delegate) {
+        this(delegate, null);
+    }
+
+
+    private ThymeleafEvaluationContextWrapper(
+            final EvaluationContext delegate, final IExpressionContext restrictedModeExpressionContext) {
 
         super();
 
         Validate.notNull(delegate, "Evaluation context delegate cannot be null");
 
         this.delegate = delegate;
+        this.restrictedModeExpressionContext = restrictedModeExpressionContext;
+        if (restrictedModeExpressionContext != null) {
+            this.expressionObjects = restrictedModeExpressionContext.getExpressionObjects();
+            this.variableAccessRestricted = true;
+        }
 
         if (this.delegate instanceof ThymeleafEvaluationContext) {
 
@@ -128,6 +143,25 @@ public final class ThymeleafEvaluationContextWrapper implements IThymeleafEvalua
         // expression-level checks but will also be blocked here, at the evaluation-context level.
         this.restrictedModeContext = SimpleEvaluationContext.forPropertyAccessors().build();
 
+    }
+
+
+    /**
+     * <p>
+     *   Creates a wrapper that evaluates expressions in restricted mode, which cannot be disabled afterwards. The
+     *   expression objects of the specified expression context are made available to expressions, and its variables
+     *   through {@code #vars}, both with the same restrictions that apply to restricted-mode Thymeleaf expressions.
+     * </p>
+     *
+     * @param delegate the evaluation context to be wrapped.
+     * @param expressionContext the expression context whose expression objects and variables are made available.
+     * @return the wrapper.
+     * @since 3.1.8
+     */
+    public static ThymeleafEvaluationContextWrapper forRestrictedMode(
+            final EvaluationContext delegate, final IExpressionContext expressionContext) {
+        Validate.notNull(expressionContext, "Expression context cannot be null");
+        return new ThymeleafEvaluationContextWrapper(delegate, expressionContext);
     }
 
 
@@ -196,6 +230,10 @@ public final class ThymeleafEvaluationContextWrapper implements IThymeleafEvalua
     public Object lookupVariable(final String name) {
 
         if (this.variableAccessRestricted) {
+            if (this.restrictedModeExpressionContext != null
+                    && StandardExpressionObjectFactory.VARIABLES_EXPRESSION_OBJECT_NAME.equals(name)) {
+                return new SPELContextMapWrapper(this.restrictedModeExpressionContext, this);
+            }
             if (ThymeleafEvaluationContext.RESTRICTED_VARIABLE_NAMES.contains(name)) {
                 throw new EvaluationException(
                         String.format("Access to variable '%s' is forbidden in this context.", name));
@@ -230,6 +268,9 @@ public final class ThymeleafEvaluationContextWrapper implements IThymeleafEvalua
     }
 
     public void setVariableAccessRestricted(final boolean restricted) {
+        if (this.restrictedModeExpressionContext != null && !restricted) {
+            throw new IllegalStateException("Restricted mode cannot be disabled for this evaluation context");
+        }
         this.variableAccessRestricted = restricted;
     }
 
@@ -238,6 +279,9 @@ public final class ThymeleafEvaluationContextWrapper implements IThymeleafEvalua
     }
 
     public void setExpressionObjects(final IExpressionObjects expressionObjects) {
+        if (this.restrictedModeExpressionContext != null) {
+            throw new IllegalStateException("Expression objects cannot be modified for this evaluation context");
+        }
         this.expressionObjects = expressionObjects;
     }
 

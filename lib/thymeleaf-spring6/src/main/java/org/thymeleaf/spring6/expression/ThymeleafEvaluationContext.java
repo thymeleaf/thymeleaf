@@ -660,7 +660,8 @@ public final class ThymeleafEvaluationContext
                                     "Accessing member '%s' is forbidden for type '%s' in this expression context.",
                                     name, targetObject.getClass()));
                 }
-                if (ExpressionUtils.isMemberAccessForbiddenInRestrictedMode(targetObject) && isRestricted(context)) {
+                if ((ExpressionUtils.isMemberForbiddenInRestrictedMode(targetObject, methodEquiv)
+                        || ExpressionUtils.isMemberForbiddenInRestrictedMode(targetObject, name)) && isRestricted(context)) {
                     throw new EvaluationException(
                             String.format(
                                     "Accessing member '%s' is forbidden for type '%s' in this context.",
@@ -771,7 +772,7 @@ public final class ThymeleafEvaluationContext
                                     name, targetObject.getClass()));
                 }
                 if (targetObject instanceof IContext
-                        || ExpressionUtils.isMemberAccessForbiddenInRestrictedMode(targetObject)) {
+                        || ExpressionUtils.isMemberForbiddenInRestrictedMode(targetObject, name)) {
                     checkMemberCallAllowed(context, targetObject, name);
                     // Resolved executors are cached in parsed expressions, which can be executed in different modes
                     return new ContextMethodExecutor(methodExecutor, name);

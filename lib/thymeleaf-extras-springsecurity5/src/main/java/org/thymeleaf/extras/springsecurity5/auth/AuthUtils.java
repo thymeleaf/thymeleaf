@@ -57,6 +57,7 @@ import org.thymeleaf.exceptions.TemplateProcessingException;
 import org.thymeleaf.expression.IExpressionObjects;
 import org.thymeleaf.extras.springsecurity5.util.SpringSecurityContextUtils;
 import org.thymeleaf.extras.springsecurity5.util.SpringVersionSpecificUtils;
+import org.thymeleaf.spring5.expression.ThymeleafEvaluationContextWrapper;
 import org.thymeleaf.util.Validate;
 
 
@@ -160,7 +161,21 @@ public final class AuthUtils {
     public static boolean authorizeUsingAccessExpression(
             final IExpressionContext context,
             final String accessExpression, final Authentication authentication) {
-    
+        return authorizeUsingAccessExpression(context, accessExpression, authentication, false);
+    }
+
+
+    static boolean authorizeUsingAccessExpressionInRestrictedMode(
+            final IExpressionContext context,
+            final String accessExpression, final Authentication authentication) {
+        return authorizeUsingAccessExpression(context, accessExpression, authentication, true);
+    }
+
+
+    private static boolean authorizeUsingAccessExpression(
+            final IExpressionContext context,
+            final String accessExpression, final Authentication authentication, final boolean restricted) {
+
         Validate.notNull(context, "Context cannot be null");
 
         if (logger.isTraceEnabled()) {
@@ -171,7 +186,7 @@ public final class AuthUtils {
         final boolean authorized =
                   (SpringVersionSpecificUtils.isWebFluxContext(context))?
                           WebFluxAuthUtils.authorizeUsingAccessExpressionWebFlux(context, accessExpression, authentication) :
-                          MvcAuthUtils.authorizeUsingAccessExpressionMvc(context, accessExpression, authentication);
+                          MvcAuthUtils.authorizeUsingAccessExpressionMvc(context, accessExpression, authentication, restricted);
 
         if (authorized) {
 
@@ -307,7 +322,7 @@ public final class AuthUtils {
 
         private static boolean authorizeUsingAccessExpressionMvc(
                 final IExpressionContext context,
-                final String accessExpression, final Authentication authentication) {
+                final String accessExpression, final Authentication authentication, final boolean restricted) {
 
             /*
              * In case this expression is specified as a standard variable expression (${...}), clean it.
@@ -348,7 +363,9 @@ public final class AuthUtils {
             // EvaluationContext wrapper are in the org.thymeleaf.spring3.* or org.thymeleaf.spring4.* packages,
             // depending on the version of Spring we are using.
             final EvaluationContext wrappedEvaluationContext =
-                    SpringVersionSpecificUtils.wrapEvaluationContext(evaluationContext, expressionObjects);
+                    (restricted ?
+                            ThymeleafEvaluationContextWrapper.forRestrictedMode(evaluationContext, context) :
+                            SpringVersionSpecificUtils.wrapEvaluationContext(evaluationContext, expressionObjects));
 
 
             return (ExpressionUtils.evaluateAsBoolean(expressionObject, wrappedEvaluationContext));

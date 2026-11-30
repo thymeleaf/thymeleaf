@@ -529,7 +529,7 @@ public final class OGNLVariableExpressionEvaluator
                                 "Accessing member '%s' of the context object is forbidden in this context.",
                                 member.getName()));
             }
-            if (restricted && ExpressionUtils.isMemberAccessForbiddenInRestrictedMode(target)) {
+            if (restricted && ExpressionUtils.isMemberForbiddenInRestrictedMode(target, member.getName())) {
                 throw new TemplateProcessingException(
                         String.format(
                                 "Accessing member '%s' is forbidden for type '%s' in this context.",
