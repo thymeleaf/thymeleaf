@@ -488,6 +488,11 @@ public final class ExpressionUtils {
         blocked.put("org.thymeleaf.web.IWebSession", new HashSet<>(Arrays.asList("removeAttribute", "setAttributeValue")));
         blocked.put("org.thymeleaf.web.IWebExchange", new HashSet<>(Arrays.asList("removeAttribute", "setAttributeValue")));
         blocked.put("java.lang.AutoCloseable", Collections.singleton("close"));
+        blocked.put("java.lang.Boolean", Collections.singleton("getBoolean"));
+        blocked.put("java.lang.Integer", Collections.singleton("getInteger"));
+        blocked.put("java.lang.Long", Collections.singleton("getLong"));
+        blocked.put("java.util.Locale", Collections.singleton("setDefault"));
+        blocked.put("java.util.TimeZone", Collections.singleton("setDefault"));
         blocked.put("org.springframework.beans.factory.DisposableBean", Collections.singleton("destroy"));
         blocked.put("org.springframework.beans.factory.InitializingBean", Collections.singleton("afterPropertiesSet"));
         blocked.put("org.springframework.context.Lifecycle", new HashSet<>(Arrays.asList("start", "stop")));
@@ -780,9 +785,10 @@ public final class ExpressionUtils {
         // If the target itself is a class, that means we are calling a static method on it. And therefore we
         // will need to determine whether the class itself is blocked and whether the method being called is allowed.
         if (target instanceof Class<?>) {
-            final String targetTypeName = ((Class<?>) target).getName();
+            final Class<?> targetType = (Class<?>) target;
             return !ALLOWED_CLASS_METHODS.contains(normalizedMemberName) &&
-                    (BLOCKED_CLASS_METHODS.contains(normalizedMemberName) || isTypeForbidden(targetTypeName));
+                    (BLOCKED_CLASS_METHODS.contains(normalizedMemberName) || isTypeForbidden(targetType.getName())
+                            || isMemberForbiddenForInstanceOfType(targetType, normalizedMemberName));
         }
 
         return isMemberForbiddenForInstanceOfType(target.getClass(), normalizedMemberName);
