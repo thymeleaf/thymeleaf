@@ -34,7 +34,6 @@ import ognl.ASTChain;
 import ognl.ASTConst;
 import ognl.ASTDivide;
 import ognl.ASTEq;
-import ognl.ASTEval;
 import ognl.ASTGreater;
 import ognl.ASTGreaterEq;
 import ognl.ASTIn;
@@ -183,7 +182,7 @@ final class OGNLExpressionRestrictions {
         private static final Set<Class<?>> NODE_TYPES_WITHOUT_EXTERNAL_ACCESS =
                 Collections.unmodifiableSet(new HashSet<Class<?>>(Arrays.<Class<?>>asList(
                         ASTAdd.class, ASTAnd.class, ASTAssign.class, ASTBitAnd.class, ASTBitNegate.class, ASTBitOr.class,
-                        ASTChain.class, ASTConst.class, ASTDivide.class, ASTEq.class, ASTEval.class, ASTGreater.class,
+                        ASTChain.class, ASTConst.class, ASTDivide.class, ASTEq.class, ASTGreater.class,
                         ASTGreaterEq.class, ASTIn.class, ASTInstanceof.class, ASTKeyValue.class, ASTLess.class,
                         ASTLessEq.class, ASTList.class, ASTMap.class, ASTMethod.class, ASTMultiply.class,
                         ASTNegate.class, ASTNot.class, ASTNotEq.class, ASTNotIn.class, ASTOr.class, ASTProject.class,

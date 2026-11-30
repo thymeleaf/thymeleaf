@@ -61,6 +61,7 @@ public class OGNLExpressionRestrictionsTest {
         expected.remove("ognl.ASTCtor");
         expected.remove("ognl.ASTStaticField");
         expected.remove("ognl.ASTStaticMethod");
+        expected.remove("ognl.ASTEval");
 
         final Set<String> actual = new TreeSet<String>();
         for (final Class<?> nodeType : OGNLExpressionRestrictions.getNodeTypesWithoutExternalAccess()) {

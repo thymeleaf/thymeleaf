@@ -31,6 +31,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import ognl.ASTCtor;
+import ognl.ASTEval;
 import ognl.ASTMap;
 import ognl.ASTStaticField;
 import ognl.ASTStaticMethod;
@@ -410,6 +411,7 @@ public final class OGNLVariableExpressionEvaluator
     private static void checkExternalAccess(final Node node) {
         // Maps with a specified class (#@SomeMap@{...}) are instantiated from that class
         if (node instanceof ASTCtor || node instanceof ASTStaticMethod || node instanceof ASTStaticField
+                || node instanceof ASTEval
                 || (node instanceof ASTMap && node.toString().startsWith("#@"))) {
             throw new TemplateProcessingException(
                     "Instantiation of new objects and access to static classes or parameters is forbidden in this context");
