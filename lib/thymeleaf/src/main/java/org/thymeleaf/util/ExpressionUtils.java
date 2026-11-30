@@ -282,8 +282,18 @@ public final class ExpressionUtils {
                     "org.springframework.data.redis.core.RedisOperations",
                     // outbound HTTP, messaging, mail, caches, sessions, scheduling
                     "org.springframework.web.client.RestClient",
+                    "org.springframework.web.client.RestClient$Builder",
                     "org.springframework.web.client.RestOperations",
                     "org.springframework.web.reactive.function.client.WebClient",
+                    "org.springframework.web.reactive.function.client.WebClient$Builder",
+                    "org.springframework.http.client.ClientHttpRequest",
+                    "org.springframework.http.client.ClientHttpRequestFactory",
+                    "org.springframework.http.client.ClientHttpRequestInitializer",
+                    "org.springframework.http.client.reactive.ClientHttpConnector",
+                    "org.springframework.boot.web.client.RestTemplateBuilder",
+                    "org.springframework.boot.restclient.RestTemplateBuilder",
+                    "org.springframework.jndi.JndiAccessor",
+                    "org.springframework.jndi.JndiTemplate",
                     "org.springframework.amqp.core.AmqpTemplate",
                     "org.springframework.jms.core.JmsOperations",
                     "org.springframework.kafka.core.KafkaOperations",
@@ -498,6 +508,9 @@ public final class ExpressionUtils {
                         "addCookie", "beforeCommit", "setComplete", "setRawStatusCode", "setStatusCode", "writeAndFlushWith",
                         "writeWith")));
         blocked.put("org.springframework.security.core.context.SecurityContext", Collections.singleton("setAuthentication"));
+        blocked.put("org.springframework.http.converter.HttpMessageConverter", new HashSet<>(Arrays.asList("read", "write")));
+        blocked.put("org.springframework.http.codec.HttpMessageReader", new HashSet<>(Arrays.asList("read", "readMono")));
+        blocked.put("org.springframework.http.codec.HttpMessageWriter", Collections.singleton("write"));
         final Set<String> requestMethods =
                 new HashSet<>(Arrays.asList(
                         "authenticate", "changeSessionId", "getInputStream", "getPart", "getParts", "getReader",
