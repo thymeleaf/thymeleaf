@@ -94,12 +94,15 @@ of certain classes of injection, Thymeleaf applies three mechanisms:
   of request, response, session and servlet context objects that dispatch requests, read
   request bodies, write responses or modify state. Thymeleaf's own expression utility
   objects (such as `#conversions`, which is subject to its own rules) are not affected by
-  this restriction. This is also **not an exhaustive filter**.
+  this restriction. This is also **not an exhaustive filter**. Both this restriction and the
+  class-access denylist also apply to static members reached through a class object (for
+  example, the result of `getClass()`), in the same way as to members called through an instance.
 * A **restricted expression evaluation mode**, applied automatically in specific
   contexts (preprocessing `__...__`, unescaped output `th:utext`, `th:on*` event
   handlers, arbitrary-name attribute creation, template/fragment names and fragment
   parameters, URL bases, and all expressions in `TEXT` template mode), which additionally
-  forbids object instantiation, static access, request-parameter access via `${param.*}`,
+  forbids object instantiation, static access (referencing classes by name, as in SpEL's
+  `T(...)` or OGNL's `@...@` syntax), request-parameter access via `${param.*}`,
   bean access via `@beanName`, access to certain context-level utility objects, access to
   variables and attributes whose names contain a dot (by convention reserved to web servers,
   web frameworks and libraries), and access to the members of request, response, session
@@ -150,7 +153,10 @@ reported bypasses in the expression evaluation security model as follows:
 
 * A defect that allows a Thymeleaf restricted-mode check or the class denylist to be
   circumvented is a genuine vulnerability in that defense-in-depth layer, and will be
-  fixed. Where a CVE is issued, it will be scored **as a defense-in-depth bypass whose
+  fixed. A check is circumvented when something it covers escapes it: for example, a class
+  that **is** in the class denylist being used statically anyway, or a syntax or object that
+  restricted mode forbids being called anyway in an expression. Where a CVE is 
+  issued, it will be scored **as a defense-in-depth bypass whose
   exploitation is conditional on an application-side precondition** - namely, that the
   application has passed unvalidated external input into an expression-evaluation context.
 
@@ -162,11 +168,13 @@ reported bypasses in the expression evaluation security model as follows:
   documentation -and general web application best practices- explicitly instruct developers
   to prevent, and is outside Thymeleaf's control.
 
-* An item missing from a list that this policy describes as non-exhaustive (such as the
-  class denylist, the member access restriction or the set of web servers and web frameworks
-  whose internal objects are restricted), and the members of objects that the application
-  makes available to templates, are not by themselves a circumvention of these mechanisms.
-  Additions to those lists are handled as regular hardening.
+* The class denylist, the member access restriction and the set of web servers and web
+  frameworks whose internal objects are restricted are non-exhaustive lists. Using a class,
+  object or member that is not in one of these lists is not a circumvention of these
+  mechanisms, whatever that class, object or member allows an expression to do, and neither
+  is using the members of objects that the application makes available to templates. Additions
+  to these lists are handled as regular hardening at the discretion of the maintainers,
+  not as vulnerabilities.
 
 * An application that does **not** feed unvalidated external input into any
   expression-evaluation context is not exposed to this kind of bypasses, irrespective of the
