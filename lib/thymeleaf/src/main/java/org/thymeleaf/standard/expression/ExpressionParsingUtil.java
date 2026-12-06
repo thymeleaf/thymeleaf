@@ -22,6 +22,7 @@ package org.thymeleaf.standard.expression;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 import org.thymeleaf.util.ArrayUtils;
 import org.thymeleaf.util.StringUtils;
@@ -336,7 +337,7 @@ final class ExpressionParsingUtil {
 
     private static Expression parseAsToken(final String token) {
 
-        if (ArrayUtils.contains(PROTECTED_TOKENS, token.toLowerCase())) {
+        if (ArrayUtils.contains(PROTECTED_TOKENS, token.toLowerCase(Locale.ROOT))) {
             // If token is protected, we should just do nothing. Returning null should force the caller
             // to push the fragment back into the input string and continue parsing
             return null;

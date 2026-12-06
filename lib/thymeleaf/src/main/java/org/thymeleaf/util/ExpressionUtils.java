@@ -605,7 +605,7 @@ public final class ExpressionUtils {
         if (expression == null) {
             return null;
         }
-        final String exp = (normalizeCase ? expression.toLowerCase() : expression);
+        final String exp = (normalizeCase ? expression.toLowerCase(Locale.ROOT) : expression);
         StringBuilder strBuilder = null;
         final int expLen = exp.length();
         char c;

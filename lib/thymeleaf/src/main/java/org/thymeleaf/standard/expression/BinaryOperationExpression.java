@@ -21,6 +21,7 @@ package org.thymeleaf.standard.expression;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.Locale;
 
 import org.thymeleaf.exceptions.TemplateProcessingException;
 import org.thymeleaf.util.StringUtils;
@@ -107,7 +108,7 @@ public abstract class BinaryOperationExpression extends ComplexExpression {
             return null;
         }
 
-        String scannedInput = input.toLowerCase(); 
+        String scannedInput = input.toLowerCase(Locale.ROOT);
 
         do {
             
