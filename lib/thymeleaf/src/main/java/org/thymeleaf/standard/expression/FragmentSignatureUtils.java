@@ -97,7 +97,7 @@ public final class FragmentSignatureUtils {
         final int parameterEnd =
                 input.lastIndexOf(FRAGMENT_SIGNATURE_PARAMETERS_END);
 
-        if (parameterStart != -1 && parameterStart >= parameterEnd) {
+        if (parameterStart != -1 && (parameterStart >= parameterEnd || parameterEnd != input.length() - 1)) {
             return null;
         }
 

@@ -44,6 +44,15 @@ public class FragmentSignatureTest {
     }
 
 
+    @Test
+    public void testFragmentSignatureWithTextAfterParameters() throws Exception {
+        Assertions.assertNull(FragmentSignatureUtils.internalParseFragmentSignature("frag(a,b) x"));
+        Assertions.assertNull(FragmentSignatureUtils.internalParseFragmentSignature("frag(a) (b"));
+        Assertions.assertNull(FragmentSignatureUtils.internalParseFragmentSignature("frag(a)x"));
+        check("frag(a,b)", "frag", new String[] {"a", "b"});
+    }
+
+
     private static void check(final String fragmentSpec, final String fragmentName, final String[] parameterNames) {
         final FragmentSignature signature = FragmentSignatureUtils.internalParseFragmentSignature(fragmentSpec);
         Assertions.assertEquals(fragmentName, signature.getFragmentName());
