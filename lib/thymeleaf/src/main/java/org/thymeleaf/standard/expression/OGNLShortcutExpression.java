@@ -427,6 +427,11 @@ final class OGNLShortcutExpression {
 
         }
 
+        if (firstChar) {
+            // Empty property name
+            return null;
+        }
+
         final String[] result;
         if (i < len) {
             result = doParseExpr(expression, level + 1, i + 1, len);

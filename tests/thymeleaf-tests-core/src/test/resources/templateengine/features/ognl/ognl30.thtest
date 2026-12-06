@@ -1,0 +1,13 @@
+%TEMPLATE_MODE HTML
+# ------------------------------------------------------------
+# A property chain ending with '.' is not a valid OGNL expression, also when the map contains an entry with an
+# empty key (see ognl31 for the same map with a valid chain).
+# ------------------------------------------------------------
+%CONTEXT
+m = #{ "" : "empty", "a" : "value" }
+# ------------------------------------------------------------
+%INPUT
+<p th:text="${m.}">..</p>
+# ------------------------------------------------------------
+%EXCEPTION org.thymeleaf.exceptions.TemplateProcessingException
+%EXCEPTION_MESSAGE_PATTERN (.*)\QException evaluating OGNL expression: "m."\E(.*)
