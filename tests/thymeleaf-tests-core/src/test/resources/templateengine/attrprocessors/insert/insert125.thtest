@@ -1,0 +1,20 @@
+%TEMPLATE_MODE HTML
+# ------------------------------------------------------------
+%CONTEXT
+var01 = 'John'
+# ------------------------------------------------------------
+%INPUT
+<div th:insert='frag :: f(${"its"})'>...</div>
+<div th:insert='frag :: f(${"it&#39;s"})'>...</div>
+<div th:insert='frag :: f(${var01 + " (Jr.)"})'>...</div>
+<div th:insert='frag :: f(v=${"x)"})'>...</div>
+<div th:insert='frag :: f(v=${"it&#39;s"}, w=&#39;(a)&#39;)'>...</div>
+%INPUT[frag]
+<p th:fragment="f(v)" th:text="${v}">...</p>
+# ------------------------------------------------------------
+%OUTPUT
+<div><p>its</p></div>
+<div><p>it&#39;s</p></div>
+<div><p>John (Jr.)</p></div>
+<div><p>x)</p></div>
+<div><p>it&#39;s</p></div>

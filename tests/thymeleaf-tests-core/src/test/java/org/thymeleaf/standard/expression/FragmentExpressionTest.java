@@ -70,6 +70,18 @@ public class FragmentExpressionTest {
 
 
 
+    @Test
+    public void testFragmentSelectionWithNestedExpressionParameters() throws Exception {
+        checkFragmentSelection("/some/template :: frag(${\"its\"})", "'/some/template'", "frag", "'_arg0'=${\"its\"}");
+        checkFragmentSelection("/some/template :: frag(${\"it's\"})", "'/some/template'", "frag", "'_arg0'=${\"it's\"}");
+        checkFragmentSelection("/some/template :: frag(${\"(\"}, ${\"x)\"})", "'/some/template'", "frag", "'_arg0'=${\"(\"},'_arg1'=${\"x)\"}");
+        checkFragmentSelection("/some/template :: frag(a=${\"it's\"},b='c)')", "'/some/template'", "frag", "a=${\"it's\"},b='c)'");
+        checkFragmentSelection("/some/template :: frag(@{/a(p=${\"(\"})})", "'/some/template'", "frag", "'_arg0'=@{'/a'(p=${\"(\"})}");
+        checkFragmentSelection("${t} :: ${f}(${m['(']})", "${t}", "${f}", "'_arg0'=${m['(']}");
+    }
+
+
+
 
     private static void checkFragmentSelection(final String fragmentSelectionSpec,
             final String templateExpression, final String fragmentExpression, final String parametersExpression) {

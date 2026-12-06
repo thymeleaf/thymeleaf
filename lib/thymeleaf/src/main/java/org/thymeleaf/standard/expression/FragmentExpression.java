@@ -326,10 +326,19 @@ public final class FragmentExpression extends SimpleExpression {
             return -1;
         }
         boolean inLiteral = false;
+        int expLevel = 0;
         int parenLevel = 1;
         for (int i = inputLen - 2; i >= 0; i--) {
             final char c = input.charAt(i);
-            if (c == '(' && !inLiteral) {
+            if (expLevel > 0) {
+                if (c == SimpleExpression.EXPRESSION_END_CHAR) {
+                    expLevel++;
+                } else if (c == SimpleExpression.EXPRESSION_START_CHAR) {
+                    expLevel--;
+                }
+            } else if (c == SimpleExpression.EXPRESSION_END_CHAR && !inLiteral) {
+                expLevel++;
+            } else if (c == '(' && !inLiteral) {
                 parenLevel--;
                 if (parenLevel == 0) {
                     // We have closed a parenthesis at level 0, this might be what we were looking for.
