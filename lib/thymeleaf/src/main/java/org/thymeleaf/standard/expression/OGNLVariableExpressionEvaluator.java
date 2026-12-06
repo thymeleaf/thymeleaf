@@ -78,13 +78,13 @@ public final class OGNLVariableExpressionEvaluator
     private static final String EXPRESSION_CACHE_TYPE_OGNL = "ognl";
 
 
-    private static Map<String,Object> CONTEXT_VARIABLES_MAP_NOEXPOBJECTS_RESTRICTIONS =
+    private static final Map<String,Object> CONTEXT_VARIABLES_MAP_NOEXPOBJECTS_RESTRICTIONS =
             (Map<String,Object>) (Map<?,?>)Collections.singletonMap(
                     OGNLContextPropertyAccessor.RESTRICT_EXPRESSION_OBJECTS,
                     OGNLContextPropertyAccessor.RESTRICT_EXPRESSION_OBJECTS);
 
-    private static MemberAccess MEMBER_ACCESS = new ThymeleafACLMemberAccess();
-    private static ThymeleafACLClassResolver CLASS_RESOLVER = new ThymeleafACLClassResolver();
+    private static final MemberAccess MEMBER_ACCESS = new ThymeleafACLMemberAccess();
+    private static final ThymeleafACLClassResolver CLASS_RESOLVER = new ThymeleafACLClassResolver();
 
     private final boolean applyOGNLShortcuts;
 
@@ -180,8 +180,6 @@ public final class OGNLVariableExpressionEvaluator
                 // can later lookup during evaluation.
                 if (expContext.getRestrictVariableAccess()) {
                     contextVariablesMap.put(OGNLContextPropertyAccessor.RESTRICT_EXPRESSION_OBJECTS, OGNLContextPropertyAccessor.RESTRICT_EXPRESSION_OBJECTS);
-                } else {
-                    contextVariablesMap.remove(OGNLContextPropertyAccessor.RESTRICT_EXPRESSION_OBJECTS);
                 }
 
             } else {
@@ -363,7 +361,7 @@ public final class OGNLVariableExpressionEvaluator
             throws Exception {
 
         if (parsedExpression instanceof OGNLShortcutExpression) {
-            return ((OGNLShortcutExpression) parsedExpression).evaluate(configuration, context, root);
+            return ((OGNLShortcutExpression) parsedExpression).evaluate(configuration, root);
         }
 
         // The context variables map must not be copied into the OgnlContext (see ThymeleafOGNLContext)
@@ -478,7 +476,7 @@ public final class OGNLVariableExpressionEvaluator
 
     /*
      * We need to implement this instead of directly using OGNL's DefaultClassResolver because OGNL's
-     * will always try to prepend "java.lang." to classes that it cannot find, which in our case is dangerous.     *
+     * prepends "java.lang." to class names it cannot find, which is not wanted here.
      * Other than that, the code in this class is the same as "ognl.DefaultClassResolver".
      */
     static final class ThymeleafDefaultClassResolver implements ClassResolver {
@@ -495,11 +493,7 @@ public final class OGNLVariableExpressionEvaluator
             if (result != null) {
                 return (Class<T>) result;
             }
-            try {
-                result = toClassForName(className);
-            } catch (ClassNotFoundException e) {
-                throw e;
-            }
+            result = toClassForName(className);
             this.classes.putIfAbsent(className, result);
             return (Class<T>) result;
         }

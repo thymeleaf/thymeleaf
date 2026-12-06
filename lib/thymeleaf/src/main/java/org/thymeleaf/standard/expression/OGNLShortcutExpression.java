@@ -74,9 +74,7 @@ final class OGNLShortcutExpression {
     }
 
 
-    Object evaluate(
-            final IEngineConfiguration configuration, final Map<String, Object> context, final Object root)
-            throws Exception {
+    Object evaluate(final IEngineConfiguration configuration, final Object root) throws Exception {
 
         final ICacheManager cacheManager = configuration.getCacheManager();
         final ICache<ExpressionCacheKey, Object> expressionCache = (cacheManager == null? null : cacheManager.getExpressionCache());
@@ -105,7 +103,7 @@ final class OGNLShortcutExpression {
 
             } else if (OGNLContextPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
 
-                target = getContextProperty(propertyName, context, target);
+                target = getContextProperty(propertyName, target);
 
             } else if (ObjectPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
 
@@ -153,18 +151,10 @@ final class OGNLShortcutExpression {
 
 
 
-    private static Object getContextProperty(
-            final String propertyName, final Map<String, Object> context, final Object target)
-            throws OgnlException {
+    private static Object getContextProperty(final String propertyName, final Object target) {
 
-        if (OGNLContextPropertyAccessor.REQUEST_PARAMETERS_RESTRICTED_VARIABLE_NAME.equals(propertyName) &&
-                context != null && context.containsKey(OGNLContextPropertyAccessor.RESTRICT_EXPRESSION_OBJECTS)) {
-            throw new OgnlException(
-                    "Access to variable \"" + propertyName + "\" is forbidden in this context. Note some restrictions apply to " +
-                    "variable access. For example, accessing request parameters is forbidden in preprocessing and " +
-                    "unescaped expressions, and also in fragment inclusion specifications.");
-        }
-
+        // Shortcut expressions are never evaluated with restricted variable access (see
+        // OGNLVariableExpressionEvaluator), so no variable restrictions apply here
         return ((IContext) target).getVariable(propertyName);
 
     }
