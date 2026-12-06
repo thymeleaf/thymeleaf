@@ -1,0 +1,30 @@
+%EXTENDS ../html5.01.common
+# ------------------------------------------------------------
+%MESSAGES
+msg01 = Hello {0}!
+msg02 = Hello {0}, welcome to planet {1}!
+# ------------------------------------------------------------
+%CONTEXT
+var01 = 'John Apricot'
+# ------------------------------------------------------------
+%INPUT
+<span th:text="#{msg01('a)b')}">Some text</span>
+<span th:text="#{msg01('a(b')}">Some text</span>
+<span th:text="#{msg01('(c) 2026')}">Some text</span>
+<span th:text="#{msg02('Jack (Jr.)', 'Mars')}">Some text</span>
+<span th:text="#{msg02(${var01} + ' (Sr.)', 'Mars')}">Some text</span>
+<span th:text="#{msg01('it\'s (here)')}">Some text</span>
+<span th:text="#{ msg01('it\'s (here)')}">Some text</span>
+<span th:text='#{msg01(${"it&#39;s"})}'>Some text</span>
+<span th:text='#{msg02(${var01 + "&#39;s (Jr.)"}, &#39;Mars&#39;)}'>Some text</span>
+# ------------------------------------------------------------
+%OUTPUT
+<span>Hello a)b!</span>
+<span>Hello a(b!</span>
+<span>Hello (c) 2026!</span>
+<span>Hello Jack (Jr.), welcome to planet Mars!</span>
+<span>Hello John Apricot (Sr.), welcome to planet Mars!</span>
+<span>Hello it&#39;s (here)!</span>
+<span>Hello it&#39;s (here)!</span>
+<span>Hello it&#39;s!</span>
+<span>Hello John Apricot&#39;s (Jr.), welcome to planet Mars!</span>

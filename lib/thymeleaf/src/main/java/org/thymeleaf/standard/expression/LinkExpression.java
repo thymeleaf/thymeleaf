@@ -133,18 +133,29 @@ public final class LinkExpression extends SimpleExpression {
         if (trimmedInput.endsWith(String.valueOf(PARAMS_END_CHAR))) {
             
             boolean inLiteral = false;
+            int expLevel = 0;
             int nestParLevel = 0;
             
             for (int i = trimmedInput.length() - 1; i >= 0; i--) {
                 
                 final char c = trimmedInput.charAt(i);
                 
-                if (c == TextLiteralExpression.DELIMITER) {
+                if (expLevel == 0 && c == TextLiteralExpression.DELIMITER) {
                     
-                    if (i == 0 || content.charAt(i - 1) != '\\') {
+                    if (!TextLiteralExpression.isDelimiterEscaped(trimmedInput, i)) {
                         inLiteral = !inLiteral;
                     }
                 
+                } else if (!inLiteral && c == SimpleExpression.EXPRESSION_END_CHAR) {
+                    
+                    expLevel++;
+                    
+                } else if (expLevel > 0) {
+                    
+                    if (c == SimpleExpression.EXPRESSION_START_CHAR) {
+                        expLevel--;
+                    }
+                    
                 } else if (!inLiteral && c == PARAMS_END_CHAR) {
                     
                     nestParLevel++;
