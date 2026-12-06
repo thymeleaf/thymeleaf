@@ -383,7 +383,7 @@ public final class FragmentExpression extends SimpleExpression {
             throw new TemplateProcessingException(
                     "Cannot evaluate expression \"" + expression + "\". Fragment expressions " +
                     "can only be evaluated in a template-processing environment (as a part of an in-template expression) " +
-                    "where processing context is an implementation of " + ITemplateContext.class.getClass() + ", which it isn't (" +
+                    "where processing context is an implementation of " + ITemplateContext.class.getName() + ", which it isn't (" +
                     context.getClass().getName() + ")");
         }
 

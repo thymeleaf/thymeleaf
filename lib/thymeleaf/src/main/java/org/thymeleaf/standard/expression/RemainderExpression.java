@@ -91,12 +91,11 @@ public final class RemainderExpression extends MultiplicationDivisionRemainderEx
         final BigDecimal leftNumberValue = EvaluationUtils.evaluateAsNumber(leftValue);
         final BigDecimal rightNumberValue = EvaluationUtils.evaluateAsNumber(rightValue);
         if (leftNumberValue != null && rightNumberValue != null) {
-            // Addition will act as a mathematical 'plus'
             return leftNumberValue.remainder(rightNumberValue);
         }
         
         throw new TemplateProcessingException(
-            "Cannot execute division: operands are \"" + LiteralValue.unwrap(leftValue) + "\" and \"" + LiteralValue.unwrap(rightValue) + "\"");
+            "Cannot execute remainder: operands are \"" + LiteralValue.unwrap(leftValue) + "\" and \"" + LiteralValue.unwrap(rightValue) + "\"");
         
     }
     
