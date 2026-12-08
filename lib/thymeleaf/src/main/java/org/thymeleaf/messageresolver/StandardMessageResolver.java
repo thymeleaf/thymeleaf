@@ -19,6 +19,10 @@
  */
 package org.thymeleaf.messageresolver;
 
+import java.lang.ref.Reference;
+import java.lang.ref.ReferenceQueue;
+import java.lang.ref.WeakReference;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Locale;
 import java.util.Map;
@@ -150,8 +154,9 @@ import org.thymeleaf.util.Validate;
  */
 public class StandardMessageResolver extends AbstractMessageResolver {
 
-    private final ConcurrentHashMap<String,ConcurrentHashMap<Locale,Map<String,String>>> messagesByLocaleByTemplate =
-            new ConcurrentHashMap<String,ConcurrentHashMap<Locale,Map<String,String>>>(20, 0.9f, 2);
+    private final ConcurrentHashMap<String,TemplateMessages[]> messagesByLocaleByTemplate =
+            new ConcurrentHashMap<String,TemplateMessages[]>(20, 0.9f, 2);
+    private final ReferenceQueue<TemplateData> collectedTemplateDatas = new ReferenceQueue<TemplateData>();
     private final ConcurrentHashMap<Class<?>,ConcurrentHashMap<Locale,Map<String,String>>> messagesByLocaleByOrigin =
             new ConcurrentHashMap<Class<?>,ConcurrentHashMap<Locale,Map<String,String>>>(20, 0.9f, 2);
     private final Properties defaultMessages;
@@ -297,11 +302,10 @@ public class StandardMessageResolver extends AbstractMessageResolver {
                 // We will ONLY cache messages for cacheable templates. This should adequately control cache growth
                 if (templateCacheable) {
 
-                    ConcurrentHashMap<Locale, Map<String, String>> messagesByLocaleForTemplate = this.messagesByLocaleByTemplate.get(template);
-                    if (messagesByLocaleForTemplate == null) {
-                        this.messagesByLocaleByTemplate.putIfAbsent(template, new ConcurrentHashMap<Locale, Map<String, String>>(4));
-                        messagesByLocaleForTemplate = this.messagesByLocaleByTemplate.get(template);
-                    }
+                    // Messages are kept for as long as this same TemplateData is in use: a template that is parsed
+                    // again (e.g. after a cache TTL expires or the template cache is cleared) gets a new TemplateData
+                    final ConcurrentHashMap<Locale, Map<String, String>> messagesByLocaleForTemplate =
+                            getMessagesByLocaleForTemplateData(templateData);
 
                     messagesForLocaleForTemplate = messagesByLocaleForTemplate.get(locale);
                     if (messagesForLocaleForTemplate == null) {
@@ -393,6 +397,79 @@ public class StandardMessageResolver extends AbstractMessageResolver {
 
 
 
+    private ConcurrentHashMap<Locale, Map<String, String>> getMessagesByLocaleForTemplateData(
+            final TemplateData templateData) {
+
+        final String template = templateData.getTemplate();
+
+        final TemplateMessages[] entries = this.messagesByLocaleByTemplate.get(template);
+        if (entries != null) {
+            for (final TemplateMessages entry : entries) {
+                if (entry.get() == templateData) {
+                    return entry.messagesByLocale;
+                }
+            }
+        }
+
+        synchronized (this.messagesByLocaleByTemplate) {
+
+            removeCollectedTemplateMessages();
+
+            final TemplateMessages[] currentEntries = this.messagesByLocaleByTemplate.get(template);
+            final int currentEntriesLen = (currentEntries == null? 0 : currentEntries.length);
+            final TemplateMessages[] newEntries = new TemplateMessages[currentEntriesLen + 1];
+            int newEntriesLen = 0;
+            for (int i = 0; i < currentEntriesLen; i++) {
+                final TemplateData entryTemplateData = currentEntries[i].get();
+                if (entryTemplateData == templateData) {
+                    // Added by another thread while we were waiting for the lock
+                    return currentEntries[i].messagesByLocale;
+                }
+                if (entryTemplateData != null) {
+                    newEntries[newEntriesLen++] = currentEntries[i];
+                }
+            }
+
+            final TemplateMessages entry =
+                    new TemplateMessages(templateData, template, this.collectedTemplateDatas);
+            newEntries[newEntriesLen++] = entry;
+            this.messagesByLocaleByTemplate.put(
+                    template,
+                    (newEntriesLen == newEntries.length? newEntries : Arrays.copyOf(newEntries, newEntriesLen)));
+
+            return entry.messagesByLocale;
+
+        }
+
+    }
+
+
+    private void removeCollectedTemplateMessages() {
+        // Must be called while holding the lock on messagesByLocaleByTemplate
+        Reference<? extends TemplateData> collected;
+        while ((collected = this.collectedTemplateDatas.poll()) != null) {
+            final TemplateMessages collectedEntry = (TemplateMessages) collected;
+            final TemplateMessages[] entries = this.messagesByLocaleByTemplate.get(collectedEntry.template);
+            if (entries == null) {
+                continue;
+            }
+            final TemplateMessages[] newEntries = new TemplateMessages[entries.length];
+            int newEntriesLen = 0;
+            for (final TemplateMessages entry : entries) {
+                if (entry != collectedEntry) {
+                    newEntries[newEntriesLen++] = entry;
+                }
+            }
+            if (newEntriesLen == 0) {
+                this.messagesByLocaleByTemplate.remove(collectedEntry.template);
+            } else if (newEntriesLen < entries.length) {
+                this.messagesByLocaleByTemplate.put(collectedEntry.template, Arrays.copyOf(newEntries, newEntriesLen));
+            }
+        }
+    }
+
+
+
     /**
      * <p>
      *   Resolve messages for a specific template and locale.
@@ -479,6 +556,23 @@ public class StandardMessageResolver extends AbstractMessageResolver {
             return "??"+key+"_" + context.getLocale().toString() + "??";
         }
         return "??"+key+"_" + "??";
+    }
+
+
+
+    private static final class TemplateMessages extends WeakReference<TemplateData> {
+
+        final String template;
+        final ConcurrentHashMap<Locale,Map<String,String>> messagesByLocale;
+
+        TemplateMessages(
+                final TemplateData templateData, final String template,
+                final ReferenceQueue<TemplateData> queue) {
+            super(templateData, queue);
+            this.template = template;
+            this.messagesByLocale = new ConcurrentHashMap<Locale,Map<String,String>>(4);
+        }
+
     }
 
 
