@@ -1,6 +1,6 @@
 %TEMPLATE_MODE TEXT
 # ------------------------------------------------------------
-# A blocklisted gadget type is likewise rejected in RESTRICTED mode, as it is not in the allowlist.
+# A denylisted type is also rejected in RESTRICTED mode, as it is not in the allowlist.
 # ------------------------------------------------------------
 %INPUT
 [[${#conversions.convert('x','java.io.FileOutputStream')}]]
