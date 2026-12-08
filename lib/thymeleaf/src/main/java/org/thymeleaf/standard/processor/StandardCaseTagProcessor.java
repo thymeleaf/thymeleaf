@@ -22,6 +22,7 @@ package org.thymeleaf.standard.processor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.IExpressionContext;
 import org.thymeleaf.context.ITemplateContext;
 import org.thymeleaf.engine.AttributeName;
 import org.thymeleaf.exceptions.TemplateProcessingException;
@@ -29,6 +30,7 @@ import org.thymeleaf.model.IProcessableElementTag;
 import org.thymeleaf.standard.expression.EqualsExpression;
 import org.thymeleaf.standard.expression.IStandardExpression;
 import org.thymeleaf.standard.expression.IStandardExpressionParser;
+import org.thymeleaf.standard.expression.StandardExpressionExecutionContext;
 import org.thymeleaf.standard.expression.StandardExpressions;
 import org.thymeleaf.templatemode.TemplateMode;
 import org.thymeleaf.util.EvaluationUtils;
@@ -101,7 +103,10 @@ public final class StandardCaseTagProcessor extends AbstractStandardConditionalV
         final IStandardExpression caseExpression =
                 expressionParser.parseExpression(context, attributeValue);
 
-        final EqualsExpression equalsExpression = new EqualsExpression(switchStructure.getExpression(), caseExpression);
+        final EqualsExpression equalsExpression =
+                new EqualsExpression(
+                        new SwitchValueExpression(switchStructure.getExpression(), switchStructure.getValue(context)),
+                        caseExpression);
 
         final Object value = equalsExpression.execute(context);
 
@@ -117,6 +122,34 @@ public final class StandardCaseTagProcessor extends AbstractStandardConditionalV
         }
 
         return visible;
+
+    }
+
+
+
+
+    private static final class SwitchValueExpression implements IStandardExpression {
+
+        private final IStandardExpression expression;
+        private final Object value;
+
+        SwitchValueExpression(final IStandardExpression expression, final Object value) {
+            super();
+            this.expression = expression;
+            this.value = value;
+        }
+
+        public String getStringRepresentation() {
+            return this.expression.getStringRepresentation();
+        }
+
+        public Object execute(final IExpressionContext context) {
+            return this.value;
+        }
+
+        public Object execute(final IExpressionContext context, final StandardExpressionExecutionContext expContext) {
+            return this.value;
+        }
 
     }
 

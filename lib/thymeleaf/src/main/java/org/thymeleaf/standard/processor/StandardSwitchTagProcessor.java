@@ -71,6 +71,8 @@ public final class StandardSwitchTagProcessor extends AbstractAttributeTagProces
 
         private final IStandardExpression expression;
         private boolean executed;
+        private boolean valueEvaluated;
+        private Object value;
 
         public SwitchStructure(final IStandardExpression expression) {
             super();
@@ -88,6 +90,16 @@ public final class StandardSwitchTagProcessor extends AbstractAttributeTagProces
 
         public void setExecuted(final boolean executed) {
             this.executed = executed;
+        }
+
+        Object getValue(final ITemplateContext context) {
+            // Evaluated when the first th:case is reached (not in th:switch itself, so that attributes executed
+            // after th:switch in the same element, such as th:with or th:object, can be used), and only once
+            if (!this.valueEvaluated) {
+                this.value = this.expression.execute(context);
+                this.valueEvaluated = true;
+            }
+            return this.value;
         }
 
     }
