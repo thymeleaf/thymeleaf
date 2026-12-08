@@ -377,7 +377,8 @@ public abstract class AbstractStandardInliner implements IInliner {
 
                 // The inner closing char we will be looking for will depend on the type of expression we just found
 
-                expEnd = findNextStructureEndAvoidQuotes(text, i, maxi, innerClosingChar, locator);
+                expEnd = findNextStructureEndAvoidQuotes(
+                        text, i, maxi, innerClosingChar, unescapesBackslashes(this.templateMode), locator);
 
                 if (expEnd < 0) {
                     strBuilder.append(text, current, maxi);
@@ -466,7 +467,7 @@ public abstract class AbstractStandardInliner implements IInliner {
 
     private static int findNextStructureEndAvoidQuotes(
             final CharSequence text, final int offset, final int maxi,
-            final char innerClosingChar, final int[] locator) {
+            final char innerClosingChar, final boolean unescapesBackslashes, final int[] locator) {
 
         boolean inQuotes = false;
         boolean inApos = false;
@@ -486,9 +487,9 @@ public abstract class AbstractStandardInliner implements IInliner {
                 colIndex = i;
                 locator[1] = 0;
                 locator[0]++;
-            } else if (c == '"' && !inApos) {
+            } else if (c == '"' && !inApos && !isEscaped(text, offset, i, unescapesBackslashes)) {
                 inQuotes = !inQuotes;
-            } else if (c == '\'' && !inQuotes) {
+            } else if (c == '\'' && !inQuotes && !isEscaped(text, offset, i, unescapesBackslashes)) {
                 inApos = !inApos;
             } else if (c == innerClosingChar && !inQuotes && !inApos && n > 0) {
                 c = text.charAt(i + 1);
@@ -505,6 +506,27 @@ public abstract class AbstractStandardInliner implements IInliner {
         locator[1] += (maxi - colIndex);
         return -1;
 
+    }
+
+
+    private static boolean unescapesBackslashes(final TemplateMode templateMode) {
+        // In these template modes, inlined expressions are unescaped before being parsed (\\ -> \, \' -> ')
+        return (templateMode == TemplateMode.JAVASCRIPT || templateMode == TemplateMode.CSS);
+    }
+
+
+    private static boolean isEscaped(
+            final CharSequence text, final int offset, final int i, final boolean unescapesBackslashes) {
+        // A quote is escaped only by an odd number of backslashes: in an even run, they escape each other. If the
+        // expression is unescaped before parsing, each pair of backslashes in the text becomes one backslash
+        int backslashes = 0;
+        int j = i - 1;
+        while (j >= offset && text.charAt(j) == '\\') {
+            backslashes++;
+            j--;
+        }
+        final int escapes = (unescapesBackslashes? backslashes / 2 : backslashes);
+        return (escapes % 2 != 0);
     }
 
 
