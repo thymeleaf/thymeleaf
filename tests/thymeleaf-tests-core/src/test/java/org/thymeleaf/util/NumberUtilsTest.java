@@ -1,5 +1,6 @@
 package org.thymeleaf.util;
 
+import java.time.Duration;
 import java.util.Currency;
 import java.util.Locale;
 
@@ -90,6 +91,39 @@ public class NumberUtilsTest {
         Assertions.assertArrayEquals(new Integer[0], NumberUtils.sequence(new Integer(-3),new Integer(-1), new Integer(-1)));
         Assertions.assertArrayEquals(new Integer[0], NumberUtils.sequence(new Integer(3),new Integer(1), new Integer(2)));
         Assertions.assertArrayEquals(new Integer[0], NumberUtils.sequence(new Integer(-3),new Integer(-1), new Integer(-2)));
+
+    }
+
+
+    @Test
+    public void testSequenceNearIntegerLimits() {
+        // Timeout, so that a sequence that never ends makes the test fail instead of hanging the build
+        Assertions.assertTimeoutPreemptively(Duration.ofSeconds(10), NumberUtilsTest::checkSequenceNearIntegerLimits);
+    }
+
+    private static void checkSequenceNearIntegerLimits() {
+
+        final int max = Integer.MAX_VALUE;
+        final int min = Integer.MIN_VALUE;
+
+        Assertions.assertArrayEquals(new Integer[] {max - 1, max}, NumberUtils.sequence(max - 1, max));
+        Assertions.assertArrayEquals(new Integer[] {max - 1, max}, NumberUtils.sequence(max - 1, max, 1));
+        Assertions.assertArrayEquals(new Integer[] {max - 4, max - 1}, NumberUtils.sequence(max - 4, max, 3));
+        Assertions.assertArrayEquals(new Integer[] {max - 4, max}, NumberUtils.sequence(max - 4, max, 4));
+        Assertions.assertArrayEquals(new Integer[] {max - 1}, NumberUtils.sequence(max - 1, max, max));
+        Assertions.assertArrayEquals(new Integer[] {0, max}, NumberUtils.sequence(0, max, max));
+        Assertions.assertArrayEquals(new Integer[] {max}, NumberUtils.sequence(max, max));
+
+        Assertions.assertArrayEquals(new Integer[] {min + 1, min}, NumberUtils.sequence(min + 1, min));
+        Assertions.assertArrayEquals(new Integer[] {min + 1, min}, NumberUtils.sequence(min + 1, min, -1));
+        Assertions.assertArrayEquals(new Integer[] {min + 4, min + 1}, NumberUtils.sequence(min + 4, min, -3));
+        Assertions.assertArrayEquals(new Integer[] {min + 4, min}, NumberUtils.sequence(min + 4, min, -4));
+        Assertions.assertArrayEquals(new Integer[] {min + 1}, NumberUtils.sequence(min + 1, min, min));
+        Assertions.assertArrayEquals(new Integer[] {-1, min}, NumberUtils.sequence(-1, min, min + 1));
+        Assertions.assertArrayEquals(new Integer[] {min}, NumberUtils.sequence(min, min));
+
+        Assertions.assertArrayEquals(new Integer[] {min, -1, max - 1}, NumberUtils.sequence(min, max, max));
+        Assertions.assertArrayEquals(new Integer[] {max, 0, min + 1}, NumberUtils.sequence(max, min, min + 1));
 
     }
 

@@ -159,16 +159,16 @@ public final class NumberUtils {
 
         final List<Integer> values = new ArrayList<Integer>(10);
         if (iFrom < iTo && iStep > 0) {
-            int i = iFrom;
+            long i = iFrom; // long, so that adding the step to values near Integer.MAX_VALUE cannot overflow
             while (i <= iTo) {
-                values.add(Integer.valueOf(i));
+                values.add(Integer.valueOf((int) i));
                 i += iStep;
             }
         } else if (iFrom > iTo && iStep < 0){
             // iFrom > iTo
-            int i = iFrom;
+            long i = iFrom; // long, so that adding the step to values near Integer.MIN_VALUE cannot overflow
             while (i >= iTo) {
-                values.add(Integer.valueOf(i));
+                values.add(Integer.valueOf((int) i));
                 i += iStep;
             }
         }
