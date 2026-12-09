@@ -226,7 +226,7 @@ final class TextParsingUtil {
     }
 
 
-    private static boolean isLiteralDelimiter(final char[] text, final int offset, final int i) {
+    static boolean isLiteralDelimiter(final char[] text, final int offset, final int i) {
         int escapes = 0;
         int j = i - 1;
         while (j >= offset && text[j--] == '\\') {

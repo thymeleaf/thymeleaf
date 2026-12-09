@@ -303,7 +303,7 @@ final class CommentProcessorTextHandler extends AbstractChainedTextHandler {
 
 
             if (literalDelimiter != 0) {
-                if (c == literalDelimiter && buffer[i - 2] != '\\') {
+                if (c == literalDelimiter && TextParsingUtil.isLiteralDelimiter(buffer, offset, i - 1)) {
                    literalDelimiter = 0;
                 }
                 ParsingLocatorUtil.countChar(locator, c);
