@@ -184,6 +184,10 @@ final class IteratedGatheringModelProcessable extends AbstractGatheringModelProc
                     } else {
                         iterationWhiteSpaceHandling = IterationWhiteSpaceHandling.SINGLE_ITER;
                     }
+                    if (this.iterStatusVariable.size == null) {
+                        this.iterStatusVariable.last =
+                                Boolean.valueOf(iterationWhiteSpaceHandling == IterationWhiteSpaceHandling.SINGLE_ITER);
+                    }
                 } else {
                     iterationWhiteSpaceHandling = IterationWhiteSpaceHandling.ZERO_ITER;
                 }
@@ -275,6 +279,14 @@ final class IteratedGatheringModelProcessable extends AbstractGatheringModelProc
                  * Obtain the new iterated objects
                  */
                 this.iterStatusVariable.current = this.iterator.next();
+
+                /*
+                 * If the size is unknown, check whether this is the last iteration (unless iteration is data-driven,
+                 * in which case the iterator might not have yet received the elements that will follow)
+                 */
+                if (this.iterStatusVariable.size == null && this.dataDrivenIterator == null) {
+                    this.iterStatusVariable.last = Boolean.valueOf(!this.iterator.hasNext());
+                }
 
                 iterationIsNew = true;
 
@@ -424,6 +436,12 @@ final class IteratedGatheringModelProcessable extends AbstractGatheringModelProc
             return null; // Cannot determine before actually iterating
         }
         if (iteratedObject instanceof Iterator<?>) {
+            return null; // Cannot determine before actually iterating
+        }
+        if (iteratedObject instanceof Enumeration<?>) {
+            return null; // Cannot determine before actually iterating
+        }
+        if (iteratedObject instanceof Stream<?>) {
             return null; // Cannot determine before actually iterating
         }
         return Integer.valueOf(1); // In this case, we will iterate the object as a collection of size 1

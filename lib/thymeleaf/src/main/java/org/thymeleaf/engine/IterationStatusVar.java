@@ -19,6 +19,8 @@
  */
 package org.thymeleaf.engine;
 
+import org.thymeleaf.exceptions.TemplateProcessingException;
+
 /**
  *
  * @author Daniel Fern&aacute;ndez
@@ -31,6 +33,7 @@ public final class IterationStatusVar {
     int index;
     Integer size; // it can be null if we don't know the size of the iterated object beforehand!
     Object current;
+    Boolean last; // only used if size is null, and null if we cannot know it (data-driven iteration)
 
     IterationStatusVar() {
         super();
@@ -70,7 +73,15 @@ public final class IterationStatusVar {
     }
 
     public boolean isLast() {
-        return (this.index == this.size - 1);
+        if (this.size != null) {
+            return (this.index == this.size.intValue() - 1);
+        }
+        if (this.last == null) {
+            throw new TemplateProcessingException(
+                    "Cannot determine whether this is the last iteration: the size of the iterated object is not " +
+                    "known and its elements are not available in advance (data-driven iteration)");
+        }
+        return this.last.booleanValue();
     }
 
     @Override
