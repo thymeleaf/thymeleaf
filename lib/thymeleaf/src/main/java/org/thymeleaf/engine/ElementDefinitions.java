@@ -25,6 +25,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
@@ -199,6 +200,9 @@ public final class ElementDefinitions {
     // Besides, we don't want HTML-only element types like "VOID" or "RAW_TEXT" be applied to XML elements even if they have the same name.
     // Also, there is no need to add any 'standard elements' to XML or other template modes because other than the
     // synthetic block, there are none, and avoiding its creation we save a repository query each time an element is asked for.
+    // Maximum number of definitions kept, per template mode, for names computed at run time (see forNameWithoutStoring)
+    static final int COMPUTED_DEFINITIONS_MAX_SIZE = 1000;
+
     private final ElementDefinitionRepository htmlElementRepository;
     private final ElementDefinitionRepository xmlElementRepository;
     private final ElementDefinitionRepository textElementRepository;
@@ -491,6 +495,43 @@ public final class ElementDefinitions {
 
 
 
+    /*
+     * Returns the element definition from the repository if it is already there, or builds a new one without storing
+     * it. Used for names that processors compute at run time (which can come from data), so that they do not
+     * accumulate in the repository.
+     */
+    ElementDefinition forNameWithoutStoring(final TemplateMode templateMode, final String elementName) {
+        if (templateMode == null) {
+            throw new IllegalArgumentException("Template Mode cannot be null");
+        }
+        if (elementName == null) {
+            throw new IllegalArgumentException("Name cannot be null or empty");
+        }
+        if (elementName.length() == 0 && !templateMode.isText()) {
+            // In text modes, elementName can actually be the empty string
+            throw new IllegalArgumentException("Name cannot be null or empty");
+        }
+        switch (templateMode) {
+            case HTML:
+                return this.htmlElementRepository.getOrBuildElement(elementName);
+            case XML:
+                return this.xmlElementRepository.getOrBuildElement(elementName);
+            case TEXT:
+                return this.textElementRepository.getOrBuildElement(elementName);
+            case JAVASCRIPT:
+                return this.javascriptElementRepository.getOrBuildElement(elementName);
+            case CSS:
+                return this.cssElementRepository.getOrBuildElement(elementName);
+            case RAW:
+                throw new IllegalArgumentException("Element Definitions cannot be obtained for " + templateMode + " template mode ");
+            default:
+                throw new IllegalArgumentException("Unknown template mode " + templateMode);
+        }
+    }
+
+
+
+
     public HTMLElementDefinition forHTMLName(final String elementName) {
         if (elementName == null || elementName.length() == 0) {
             throw new IllegalArgumentException("Name cannot be null or empty");
@@ -654,6 +695,10 @@ public final class ElementDefinitions {
 
         private final List<String> repositoryNames;  // read-write, sync will be needed
         private final List<ElementDefinition> repository;  // read-write, sync will be needed
+
+        // Definitions built for names computed at run time, which are not stored in the repository. Bounded (emptied
+        // when full) because these names can come from data.
+        private final Map<String, ElementDefinition> computedDefinitions = new ConcurrentHashMap<String, ElementDefinition>();
 
         private final ReadWriteLock lock = new ReentrantReadWriteLock(true);
         private final Lock readLock = this.lock.readLock();
@@ -826,6 +871,53 @@ public final class ElementDefinitions {
             } finally {
                 this.writeLock.unlock();
             }
+
+        }
+
+
+        ElementDefinition getOrBuildElement(final String completeElementName) {
+
+            int index;
+
+            if (this.standardRepository != null) {
+                index = binarySearch(this.templateMode.isCaseSensitive(), this.standardRepositoryNames, completeElementName);
+                if (index >= 0) {
+                    return this.standardRepository.get(index);
+                }
+            }
+
+            this.readLock.lock();
+            try {
+                index = binarySearch(this.templateMode.isCaseSensitive(), this.repositoryNames, completeElementName);
+                if (index >= 0) {
+                    return this.repository.get(index);
+                }
+            } finally {
+                this.readLock.unlock();
+            }
+
+            ElementDefinition elementDefinition = this.computedDefinitions.get(completeElementName);
+            if (elementDefinition != null) {
+                return elementDefinition;
+            }
+
+            final Set<IElementProcessor> elementProcessors = this.elementProcessorsByTemplateMode.get(this.templateMode);
+            final ElementName elementName = ElementNames.forNameWithoutStoring(this.templateMode, completeElementName);
+
+            if (this.templateMode == TemplateMode.HTML) {
+                elementDefinition = buildHTMLElementDefinition((HTMLElementName) elementName, HTMLElementType.NORMAL, elementProcessors);
+            } else if (this.templateMode == TemplateMode.XML) {
+                elementDefinition = buildXMLElementDefinition((XMLElementName) elementName, elementProcessors);
+            } else { // this.templateMode.isText()
+                elementDefinition = buildTextElementDefinition(this.templateMode, (TextElementName) elementName, elementProcessors);
+            }
+
+            if (this.computedDefinitions.size() >= COMPUTED_DEFINITIONS_MAX_SIZE) {
+                this.computedDefinitions.clear();
+            }
+            this.computedDefinitions.put(completeElementName, elementDefinition);
+
+            return elementDefinition;
 
         }
 

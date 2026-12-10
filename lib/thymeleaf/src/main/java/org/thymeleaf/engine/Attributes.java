@@ -102,7 +102,7 @@ final class Attributes {
             }
         }
         // Not found that way - before discarding, let's search using AttributeDefinitions
-        return searchAttribute(AttributeNames.forName(templateMode, completeName));
+        return searchAttribute(AttributeNames.forNameWithoutStoring(templateMode, completeName));
     }
 
 
@@ -114,7 +114,7 @@ final class Attributes {
             // Optimization: searchAttribute(name) might be faster if we are able to avoid using AttributeDefinition
             return searchAttribute(templateMode, name);
         }
-        return searchAttribute(AttributeNames.forName(templateMode, prefix, name));
+        return searchAttribute(AttributeNames.forNameWithoutStoring(templateMode, prefix, name));
     }
 
 
@@ -124,8 +124,9 @@ final class Attributes {
         }
         int n = this.attributes.length;
         while (n-- != 0) {
-            // AttributeName objects are registered in a repository and are singletons, so == is fine
-            if (this.attributes[n].definition.attributeName == attributeName) {
+            // AttributeName objects computed at run time are not stored in the repository (and so are not
+            // singletons), so equals() is needed
+            if (this.attributes[n].definition.attributeName.equals(attributeName)) {
                 return n;
             }
         }
@@ -230,7 +231,7 @@ final class Attributes {
         }
 
         final AttributeDefinition newAttributeDefinition =
-                (attributeDefinition != null ? attributeDefinition : attributeDefinitions.forName(templateMode, completeName));
+                (attributeDefinition != null ? attributeDefinition : attributeDefinitions.forNameWithoutStoring(templateMode, completeName));
 
         final Attribute newAttribute =
                 new Attribute(newAttributeDefinition, completeName, null, value, valueQuotes, null, -1, -1);
@@ -340,7 +341,7 @@ final class Attributes {
         // By now we know the old one exists, but the new one doesn't, so let's simply replace the old one with the new one
 
         final AttributeDefinition computedNewAttributeDefinition =
-                (newAttributeDefinition != null ? newAttributeDefinition : attributeDefinitions.forName(templateMode, newCompleteName));
+                (newAttributeDefinition != null ? newAttributeDefinition : attributeDefinitions.forNameWithoutStoring(templateMode, newCompleteName));
 
         // We will 'modify' the old one, even if we are going to change the name, so that transition from the old name
         // to the new one is smoother by keeping (if allowed) operator, value quotes, etc.

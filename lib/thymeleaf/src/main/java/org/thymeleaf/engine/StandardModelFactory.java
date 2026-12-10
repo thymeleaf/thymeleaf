@@ -197,14 +197,14 @@ public class StandardModelFactory implements IModelFactory {
 
     @Override
     public IStandaloneElementTag createStandaloneElementTag(final String elementName, final boolean synthetic, final boolean minimized) {
-        final ElementDefinition elementDefinition = this.elementDefinitions.forName(this.templateMode, elementName);
+        final ElementDefinition elementDefinition = this.elementDefinitions.forNameWithoutStoring(this.templateMode, elementName);
         return new StandaloneElementTag(this.templateMode, elementDefinition, elementName, null, synthetic, minimized);
     }
 
 
     @Override
     public IStandaloneElementTag createStandaloneElementTag(final String elementName, final String attributeName, final String attributeValue, final boolean synthetic, final boolean minimized) {
-        final ElementDefinition elementDefinition = this.elementDefinitions.forName(this.templateMode, elementName);
+        final ElementDefinition elementDefinition = this.elementDefinitions.forNameWithoutStoring(this.templateMode, elementName);
         final Attributes attributes = buildAttributes(new Attribute[] { buildAttribute(attributeName, attributeValue, null) });
         return new StandaloneElementTag(this.templateMode, elementDefinition, elementName, attributes, synthetic, minimized);
     }
@@ -212,7 +212,7 @@ public class StandardModelFactory implements IModelFactory {
 
     @Override
     public IStandaloneElementTag createStandaloneElementTag(final String elementName, final Map<String, String> attributes, final AttributeValueQuotes attributeValueQuotes, final boolean synthetic, final boolean minimized) {
-        final ElementDefinition elementDefinition = this.elementDefinitions.forName(this.templateMode, elementName);
+        final ElementDefinition elementDefinition = this.elementDefinitions.forNameWithoutStoring(this.templateMode, elementName);
         final Attributes attributesObj = buildAttributes(buildAttributeArray(attributes, attributeValueQuotes));
         return new StandaloneElementTag(this.templateMode, elementDefinition, elementName, attributesObj, synthetic, minimized);
     }
@@ -234,14 +234,14 @@ public class StandardModelFactory implements IModelFactory {
 
     @Override
     public IOpenElementTag createOpenElementTag(final String elementName, final boolean synthetic) {
-        final ElementDefinition elementDefinition = this.elementDefinitions.forName(this.templateMode, elementName);
+        final ElementDefinition elementDefinition = this.elementDefinitions.forNameWithoutStoring(this.templateMode, elementName);
         return new OpenElementTag(this.templateMode, elementDefinition, elementName, null, synthetic);
     }
 
 
     @Override
     public IOpenElementTag createOpenElementTag(final String elementName, final String attributeName, final String attributeValue, final boolean synthetic) {
-        final ElementDefinition elementDefinition = this.elementDefinitions.forName(this.templateMode, elementName);
+        final ElementDefinition elementDefinition = this.elementDefinitions.forNameWithoutStoring(this.templateMode, elementName);
         final Attributes attributes = buildAttributes(new Attribute[] { buildAttribute(attributeName, attributeValue, null) });
         return new OpenElementTag(this.templateMode, elementDefinition, elementName, attributes, synthetic);
     }
@@ -249,7 +249,7 @@ public class StandardModelFactory implements IModelFactory {
 
     @Override
     public IOpenElementTag createOpenElementTag(final String elementName, final Map<String, String> attributes, final AttributeValueQuotes attributeValueQuotes, final boolean synthetic) {
-        final ElementDefinition elementDefinition = this.elementDefinitions.forName(this.templateMode, elementName);
+        final ElementDefinition elementDefinition = this.elementDefinitions.forNameWithoutStoring(this.templateMode, elementName);
         final Attributes attributesObj = buildAttributes(buildAttributeArray(attributes, attributeValueQuotes));
         return new OpenElementTag(this.templateMode, elementDefinition, elementName, attributesObj, synthetic);
     }
@@ -488,7 +488,7 @@ public class StandardModelFactory implements IModelFactory {
 
     @Override
     public ICloseElementTag createCloseElementTag(final String elementName, final boolean synthetic, final boolean unmatched) {
-        final ElementDefinition elementDefinition = this.elementDefinitions.forName(this.templateMode, elementName);
+        final ElementDefinition elementDefinition = this.elementDefinitions.forNameWithoutStoring(this.templateMode, elementName);
         return new CloseElementTag(this.templateMode, elementDefinition, elementName, null, synthetic, unmatched);
     }
 
@@ -496,7 +496,7 @@ public class StandardModelFactory implements IModelFactory {
 
 
     private Attribute buildAttribute(final String name, final String value, final AttributeValueQuotes quotes) {
-        final AttributeDefinition attributeDefinition = this.attributeDefinitions.forName(this.templateMode, name);
+        final AttributeDefinition attributeDefinition = this.attributeDefinitions.forNameWithoutStoring(this.templateMode, name);
         return new Attribute(attributeDefinition, name, Attribute.DEFAULT_OPERATOR, value, quotes, null, -1, -1);
     }
 

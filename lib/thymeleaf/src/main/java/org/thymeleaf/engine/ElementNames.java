@@ -413,6 +413,37 @@ public class ElementNames {
 
 
 
+    /*
+     * Returns the element name from the repository if it is already there, or builds a new one without storing it.
+     * Used for names that processors compute at run time (which can come from data), so that they do not accumulate
+     * in the repository. Names not stored in the repository are not unique instances: compare them with equals().
+     */
+    static ElementName forNameWithoutStoring(final TemplateMode templateMode, final String elementName) {
+        if (templateMode == null) {
+            throw new IllegalArgumentException("Template Mode cannot be null");
+        }
+        if (elementName == null) {
+            throw new IllegalArgumentException("Name cannot be null or empty");
+        }
+        if (templateMode.isText()) {
+            // Note TEXT element names CAN be empty (only element names, not attribute names)
+            return textElementNamesRepository.getOrBuildElement(elementName);
+        }
+        if (elementName.trim().length() == 0) {
+            throw new IllegalArgumentException("Name cannot be null or empty");
+        }
+        if (templateMode == TemplateMode.HTML) {
+            return htmlElementNamesRepository.getOrBuildElement(elementName);
+        }
+        if (templateMode == TemplateMode.XML) {
+            return xmlElementNamesRepository.getOrBuildElement(elementName);
+        }
+        throw new IllegalArgumentException("Unknown template mode '" + templateMode + "'");
+    }
+
+
+
+
     public static TextElementName forTextName(final char[] elementNameBuffer, final int elementNameOffset, final int elementNameLen) {
         if (elementNameBuffer == null) { // Note TEXT element names CAN be empty (only element names, not attribute names)
             throw new IllegalArgumentException("Name cannot be null or empty");
@@ -628,6 +659,30 @@ public class ElementNames {
                 return storeElement(prefix, elementName);
             } finally {
                 this.writeLock.unlock();
+            }
+
+        }
+
+
+        ElementName getOrBuildElement(final String completeElementName) {
+
+            this.readLock.lock();
+            try {
+                final int index =
+                        binarySearch(this.templateMode.isCaseSensitive(), this.repositoryNames, completeElementName);
+                if (index >= 0) {
+                    return this.repository.get(index);
+                }
+            } finally {
+                this.readLock.unlock();
+            }
+
+            if (this.templateMode == TemplateMode.HTML) {
+                return buildHTMLElementName(completeElementName);
+            } else if (this.templateMode == TemplateMode.XML) {
+                return buildXMLElementName(completeElementName);
+            } else { // this.templateMode.isText()
+                return buildTextElementName(completeElementName);
             }
 
         }

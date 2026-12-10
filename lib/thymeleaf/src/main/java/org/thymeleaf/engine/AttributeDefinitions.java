@@ -27,6 +27,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
@@ -55,6 +56,9 @@ public final class AttributeDefinitions {
 
 
     // We need a different repository for each template mode
+    // Maximum number of definitions kept, per template mode, for names computed at run time (see forNameWithoutStoring)
+    static final int COMPUTED_DEFINITIONS_MAX_SIZE = 1000;
+
     private final AttributeDefinitionRepository htmlAttributeRepository;
     private final AttributeDefinitionRepository xmlAttributeRepository;
     private final AttributeDefinitionRepository textAttributeRepository;
@@ -398,6 +402,39 @@ public final class AttributeDefinitions {
 
 
 
+    /*
+     * Returns the attribute definition from the repository if it is already there, or builds a new one without storing
+     * it. Used for names that processors compute at run time (which can come from data), so that they do not
+     * accumulate in the repository.
+     */
+    AttributeDefinition forNameWithoutStoring(final TemplateMode templateMode, final String attributeName) {
+        if (templateMode == null) {
+            throw new IllegalArgumentException("Template Mode cannot be null");
+        }
+        if (attributeName == null || attributeName.length() == 0) {
+            throw new IllegalArgumentException("Name cannot be null or empty");
+        }
+        switch (templateMode) {
+            case HTML:
+                return this.htmlAttributeRepository.getOrBuildAttribute(attributeName);
+            case XML:
+                return this.xmlAttributeRepository.getOrBuildAttribute(attributeName);
+            case TEXT:
+                return this.textAttributeRepository.getOrBuildAttribute(attributeName);
+            case JAVASCRIPT:
+                return this.javascriptAttributeRepository.getOrBuildAttribute(attributeName);
+            case CSS:
+                return this.cssAttributeRepository.getOrBuildAttribute(attributeName);
+            case RAW:
+                throw new IllegalArgumentException("Attribute Definitions cannot be obtained for " + templateMode + " template mode ");
+            default:
+                throw new IllegalArgumentException("Unknown template mode " + templateMode);
+        }
+    }
+
+
+
+
     public HTMLAttributeDefinition forHTMLName(final String attributeName) {
         if (attributeName == null || attributeName.length() == 0) {
             throw new IllegalArgumentException("Name cannot be null or empty");
@@ -558,6 +595,10 @@ public final class AttributeDefinitions {
 
         private final List<String> repositoryNames;  // read-write, sync will be needed
         private final List<AttributeDefinition> repository;  // read-write, sync will be needed
+
+        // Definitions built for names computed at run time, which are not stored in the repository. Bounded (emptied
+        // when full) because these names can come from data.
+        private final Map<String, AttributeDefinition> computedDefinitions = new ConcurrentHashMap<String, AttributeDefinition>();
 
         private final ReadWriteLock lock = new ReentrantReadWriteLock(true);
         private final Lock readLock = this.lock.readLock();
@@ -729,6 +770,53 @@ public final class AttributeDefinitions {
             } finally {
                 this.writeLock.unlock();
             }
+
+        }
+
+
+        AttributeDefinition getOrBuildAttribute(final String completeAttributeName) {
+
+            int index;
+
+            if (this.standardRepository != null) {
+                index = binarySearch(this.templateMode.isCaseSensitive(), this.standardRepositoryNames, completeAttributeName);
+                if (index >= 0) {
+                    return this.standardRepository.get(index);
+                }
+            }
+
+            this.readLock.lock();
+            try {
+                index = binarySearch(this.templateMode.isCaseSensitive(), this.repositoryNames, completeAttributeName);
+                if (index >= 0) {
+                    return this.repository.get(index);
+                }
+            } finally {
+                this.readLock.unlock();
+            }
+
+            AttributeDefinition attributeDefinition = this.computedDefinitions.get(completeAttributeName);
+            if (attributeDefinition != null) {
+                return attributeDefinition;
+            }
+
+            final Set<IElementProcessor> elementProcessors = this.elementProcessorsByTemplateMode.get(this.templateMode);
+            final AttributeName attributeName = AttributeNames.forNameWithoutStoring(this.templateMode, completeAttributeName);
+
+            if (this.templateMode == TemplateMode.HTML) {
+                attributeDefinition = buildHTMLAttributeDefinition((HTMLAttributeName) attributeName, elementProcessors);
+            } else if (this.templateMode == TemplateMode.XML) {
+                attributeDefinition = buildXMLAttributeDefinition((XMLAttributeName) attributeName, elementProcessors);
+            } else { // this.templateMode.isText()
+                attributeDefinition = buildTextAttributeDefinition(this.templateMode, (TextAttributeName) attributeName, elementProcessors);
+            }
+
+            if (this.computedDefinitions.size() >= COMPUTED_DEFINITIONS_MAX_SIZE) {
+                this.computedDefinitions.clear();
+            }
+            this.computedDefinitions.put(completeAttributeName, attributeDefinition);
+
+            return attributeDefinition;
 
         }
 

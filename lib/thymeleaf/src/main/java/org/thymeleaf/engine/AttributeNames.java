@@ -428,6 +428,46 @@ public class AttributeNames {
     }
 
 
+    /*
+     * Returns the attribute name from the repository if it is already there, or builds a new one without storing it.
+     * Used for names that processors compute at run time (which can come from data), so that they do not accumulate
+     * in the repository. Names not stored in the repository are not unique instances: compare them with equals().
+     */
+    static AttributeName forNameWithoutStoring(final TemplateMode templateMode, final String attributeName) {
+        if (attributeName == null || attributeName.trim().length() == 0) {
+            throw new IllegalArgumentException("Name cannot be null or empty");
+        }
+        return repositoryFor(templateMode).getOrBuildAttribute(attributeName);
+    }
+
+
+    static AttributeName forNameWithoutStoring(final TemplateMode templateMode, final String prefix, final String attributeName) {
+        if (attributeName == null || attributeName.trim().length() == 0) {
+            throw new IllegalArgumentException("Name cannot be null or empty");
+        }
+        return repositoryFor(templateMode).getOrBuildAttribute(prefix, attributeName);
+    }
+
+
+    private static AttributeNamesRepository repositoryFor(final TemplateMode templateMode) {
+        if (templateMode == null) {
+            throw new IllegalArgumentException("Template Mode cannot be null");
+        }
+        if (templateMode == TemplateMode.HTML) {
+            return htmlAttributeNamesRepository;
+        }
+        if (templateMode == TemplateMode.XML) {
+            return xmlAttributeNamesRepository;
+        }
+        if (templateMode.isText()) {
+            return textAttributeNamesRepository;
+        }
+        throw new IllegalArgumentException("Unknown template mode '" + templateMode + "'");
+    }
+
+
+
+
     public static TextAttributeName forTextName(final char[] attributeNameBuffer, final int attributeNameOffset, final int attributeNameLen) {
         if (attributeNameBuffer == null || attributeNameLen == 0) {
             throw new IllegalArgumentException("Name cannot be null or empty");
@@ -641,6 +681,54 @@ public class AttributeNames {
                 return storeAttribute(prefix, attributeName);
             } finally {
                 this.writeLock.unlock();
+            }
+
+        }
+
+
+        AttributeName getOrBuildAttribute(final String completeAttributeName) {
+
+            this.readLock.lock();
+            try {
+                final int index =
+                        binarySearch(this.templateMode.isCaseSensitive(), this.repositoryNames, completeAttributeName);
+                if (index >= 0) {
+                    return this.repository.get(index);
+                }
+            } finally {
+                this.readLock.unlock();
+            }
+
+            if (this.templateMode == TemplateMode.HTML) {
+                return buildHTMLAttributeName(completeAttributeName);
+            } else if (this.templateMode == TemplateMode.XML) {
+                return buildXMLAttributeName(completeAttributeName);
+            } else { // this.templateMode.isText()
+                return buildTextAttributeName(completeAttributeName);
+            }
+
+        }
+
+
+        AttributeName getOrBuildAttribute(final String prefix, final String attributeName) {
+
+            this.readLock.lock();
+            try {
+                final int index =
+                        binarySearch(this.templateMode.isCaseSensitive(), this.repositoryNames, prefix, attributeName);
+                if (index >= 0) {
+                    return this.repository.get(index);
+                }
+            } finally {
+                this.readLock.unlock();
+            }
+
+            if (this.templateMode == TemplateMode.HTML) {
+                return buildHTMLAttributeName(prefix, attributeName);
+            } else if (this.templateMode == TemplateMode.XML) {
+                return buildXMLAttributeName(prefix, attributeName);
+            } else { // this.templateMode.isText()
+                return buildTextAttributeName(prefix, attributeName);
             }
 
         }
