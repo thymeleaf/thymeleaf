@@ -34,7 +34,7 @@ import org.thymeleaf.util.ExpressionUtils;
 
 public class ConversionsRestrictedModeTest {
 
-    // Existing class, not in the expression blocklist, but not a allowlisted conversion target either
+    // Existing class, not in the expression denylist, but not an allowlisted conversion target either
     private static final String NON_ALLOWLISTED_TYPE = "org.thymeleaf.context.Context";
     private static final String RESTRICTED_MESSAGE = "in a restricted expression execution context";
 
@@ -68,7 +68,7 @@ public class ConversionsRestrictedModeTest {
 
     @Test
     public void testNormalModeIsNotRestrictedToAllowlist() {
-        // th:text in HTML executes in NORMAL mode: the allowlist does not apply (the blocklist does)
+        // th:text in HTML executes in NORMAL mode: the allowlist does not apply (the denylist does)
         final Exception e = Assertions.assertThrows(Exception.class, () ->
                 process("<p th:text=\"${#conversions.convert('x','" + NON_ALLOWLISTED_TYPE + "')}\">..</p>", TemplateMode.HTML));
         Assertions.assertFalse(String.valueOf(rootMessage(e)).contains(RESTRICTED_MESSAGE));
@@ -77,7 +77,7 @@ public class ConversionsRestrictedModeTest {
 
 
     @Test
-    public void testNormalModeBlocklistStillApplies() {
+    public void testNormalModeDenylistStillApplies() {
         final Exception e = Assertions.assertThrows(Exception.class, () ->
                 process("<p th:text=\"${#conversions.convert('x','java.io.FileOutputStream')}\">..</p>", TemplateMode.HTML));
         Assertions.assertTrue(String.valueOf(rootMessage(e)).contains("is forbidden"));
@@ -85,7 +85,7 @@ public class ConversionsRestrictedModeTest {
 
 
     @Test
-    public void testNormalModeBlocklistAppliesToArrayComponentTypes() {
+    public void testNormalModeDenylistAppliesToArrayComponentTypes() {
         final Exception e = Assertions.assertThrows(Exception.class, () ->
                 process("<p th:text=\"${#conversions.convert('x','[Ljava.lang.StringBuilder;')}\">..</p>", TemplateMode.HTML));
         Assertions.assertTrue(String.valueOf(rootMessage(e)).contains("is forbidden"));

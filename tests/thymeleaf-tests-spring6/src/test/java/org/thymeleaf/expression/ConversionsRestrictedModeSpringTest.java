@@ -42,7 +42,7 @@ import org.thymeleaf.templateresolver.StringTemplateResolver;
 
 public class ConversionsRestrictedModeSpringTest {
 
-    // Existing class, not in the expression blocklist, but not a allowlisted conversion target either
+    // Existing class, not in the expression denylist, but not an allowlisted conversion target either
     private static final String NON_ALLOWLISTED_TYPE = "org.thymeleaf.context.Context";
     private static final String RESTRICTED_MESSAGE = "in a restricted expression execution context";
 
