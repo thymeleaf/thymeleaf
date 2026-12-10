@@ -12,6 +12,7 @@ bin/
 AGENTS.md
 CLAUDE.md
 .agents/
+.aiplam/
 .claude/
 .junie/
 .cursor/
