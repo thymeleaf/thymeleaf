@@ -231,14 +231,15 @@ public final class ThrottledTemplateProcessor implements IThrottledTemplateProce
                 }
 
                 if (!computeFinish() && !this.writer.isStopped()) {
-
                     this.offset += this.templateModel.process(this.templateHandler, this.offset, this.flowController);
-                    if (this.offset == this.templateModel.size()) {
-                        EngineContextManager.disposeEngineContext(this.context);
-                        this.eventProcessingFinished = true;
-                        computeFinish();
-                    }
+                }
 
+                // Processing of the last event might have been left pending, and it will still need the context
+                if (!this.eventProcessingFinished &&
+                        this.offset == this.templateModel.size() && !this.flowController.processorTemplateHandlerPending) {
+                    EngineContextManager.disposeEngineContext(this.context);
+                    this.eventProcessingFinished = true;
+                    computeFinish();
                 }
 
             }
