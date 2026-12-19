@@ -58,6 +58,9 @@
 
     <resources>
       <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <resource>
         <directory>${disclaimer-files.basedir}</directory>
         <targetPath>META-INF</targetPath>
         <includes>
