@@ -39,7 +39,9 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.mock.web.server.MockWebSession;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.thymeleaf.context.WebContext;
 import org.thymeleaf.exceptions.TemplateProcessingException;
+import org.thymeleaf.spring5.SpringTemplateEngine;
 import org.thymeleaf.spring5.context.SpringContextUtils;
 import org.thymeleaf.spring5.util.SpringRequestUtils;
 
@@ -136,6 +138,27 @@ public class SpringWebFluxWebExchangeTest {
         Assertions.assertEquals(new HashSet<>(Arrays.asList("p", "q", "empty")), request.getAllParameterNames());
         Assertions.assertArrayEquals(new String[] { "1", "2" }, request.getParameterMap().get("p"));
 
+    }
+
+
+    @Test
+    public void testParametersInTemplates() {
+
+        final String template = "<p th:if=\"${param.p}\" th:text=\"${param.p}\">...</p><p>[[${param.p}]]</p>";
+
+        Assertions.assertEquals("<p>one</p><p>one</p>", processTemplate(template, "/one?p=one"));
+        Assertions.assertEquals("<p>[one, two]</p><p>[one, two]</p>", processTemplate(template, "/one?p=one&p=two"));
+        Assertions.assertEquals("<p></p><p></p>", processTemplate(template, "/one?p="));
+        // Parameters without a value should be output like those with an empty one
+        Assertions.assertEquals("<p></p><p></p>", processTemplate(template, "/one?p"));
+
+    }
+
+
+    private static String processTemplate(final String template, final String uri) {
+        final ISpringWebFluxWebExchange exchange =
+                buildExchange(MockServerWebExchange.from(MockServerHttpRequest.method(HttpMethod.GET, URI.create(uri)).build()));
+        return new SpringTemplateEngine().process(template, new WebContext(exchange, exchange.getLocale()));
     }
 
 

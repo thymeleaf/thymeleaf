@@ -1295,7 +1295,8 @@ public class WebEngineContext extends AbstractEngineContext implements IEngineCo
                 return "";
             }
             if (this.length == 1) {
-                return this.parameterValues[0];
+                // Parameters without a value (e.g. "/page?a") can be null, depending on the web framework
+                return this.parameterValues[0] == null? "" : this.parameterValues[0];
             }
             return super.toString();
         }
