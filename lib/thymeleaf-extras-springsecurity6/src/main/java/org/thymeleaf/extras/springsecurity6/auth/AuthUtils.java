@@ -474,7 +474,8 @@ public final class AuthUtils {
         }
 
         private static boolean isAnonymous(final Authentication authentication) {
-            return trustResolver.isAnonymous(authentication);
+            // By default, there is no authentication object for anonymous users in WebFlux applications
+            return authentication == null || trustResolver.isAnonymous(authentication);
         }
 
         private static boolean isAuthenticated(final Authentication authentication) {

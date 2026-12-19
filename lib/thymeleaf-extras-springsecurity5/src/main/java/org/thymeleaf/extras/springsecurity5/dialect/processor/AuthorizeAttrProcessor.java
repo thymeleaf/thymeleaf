@@ -23,6 +23,7 @@ import org.springframework.security.core.Authentication;
 import org.thymeleaf.context.ITemplateContext;
 import org.thymeleaf.engine.AttributeName;
 import org.thymeleaf.extras.springsecurity5.auth.AuthUtils;
+import org.thymeleaf.extras.springsecurity5.util.SpringVersionSpecificUtils;
 import org.thymeleaf.model.IProcessableElementTag;
 import org.thymeleaf.standard.processor.AbstractStandardConditionalVisibilityTagProcessor;
 import org.thymeleaf.templatemode.TemplateMode;
@@ -40,6 +41,8 @@ public final class AuthorizeAttrProcessor extends AbstractStandardConditionalVis
     public static final int ATTR_PRECEDENCE = 300;
     public static final String ATTR_NAME = "authorize";
     public static final String ATTR_NAME_EXPR = "authorize-expr";
+
+    private static final String EXPR_ISANONYMOUS = "isAnonymous()";
 
 
 
@@ -66,7 +69,9 @@ public final class AuthorizeAttrProcessor extends AbstractStandardConditionalVis
 
         final Authentication authentication = AuthUtils.getAuthenticationObject(context);
 
-        if (authentication == null) {
+        // By default, there is no authentication object for anonymous users in WebFlux applications
+        if (authentication == null
+                && !(EXPR_ISANONYMOUS.equals(attrValue) && SpringVersionSpecificUtils.isWebFluxContext(context))) {
             return false;
         }
 
