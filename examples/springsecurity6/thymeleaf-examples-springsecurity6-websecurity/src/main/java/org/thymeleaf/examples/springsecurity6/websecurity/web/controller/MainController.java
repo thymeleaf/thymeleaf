@@ -1,5 +1,7 @@
 package org.thymeleaf.examples.springsecurity6.websecurity.web.controller;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -7,7 +9,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.unbescape.html.HtmlEscape;
 
 /**
  * Application home page and login.
@@ -68,14 +69,12 @@ public class MainController {
     public String error(HttpServletRequest request, Model model) {
         model.addAttribute("errorCode", "Error " + request.getAttribute("javax.servlet.error.status_code"));
         Throwable throwable = (Throwable) request.getAttribute("javax.servlet.error.exception");
-        StringBuilder errorMessage = new StringBuilder();
-        errorMessage.append("<ul>");
+        List<String> errorMessages = new ArrayList<>();
         while (throwable != null) {
-            errorMessage.append("<li>").append(HtmlEscape.escapeHtml5(throwable.getMessage())).append("</li>");
+            errorMessages.add(throwable.getMessage());
             throwable = throwable.getCause();
         }
-        errorMessage.append("</ul>");
-        model.addAttribute("errorMessage", errorMessage.toString());
+        model.addAttribute("errorMessages", errorMessages);
         return "error";
     }
 

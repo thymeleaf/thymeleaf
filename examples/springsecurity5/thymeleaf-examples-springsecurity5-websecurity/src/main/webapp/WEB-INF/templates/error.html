@@ -7,7 +7,7 @@
     </head>
     <body>
         <h1 th:text="|${httpStatus} - ${httpStatus.reasonPhrase}|">404</h1>
-        <p th:utext="${errorMessage}">Error java.lang.NullPointerException</p>
+        <p th:each="errorMessage : ${errorMessages}" th:text="${errorMessage}">Error java.lang.NullPointerException</p>
         <a href="index.html" th:href="@{/index.html}">Back to Home Page</a>
     </body>
 </html>

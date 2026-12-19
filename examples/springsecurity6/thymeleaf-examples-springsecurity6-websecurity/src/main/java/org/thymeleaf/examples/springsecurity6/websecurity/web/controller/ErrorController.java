@@ -19,6 +19,8 @@
  */
 package org.thymeleaf.examples.springsecurity6.websecurity.web.controller;
 
+import java.util.Collections;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -37,7 +39,7 @@ public class ErrorController {
     public String exception(final Throwable throwable, final Model model) {
         logger.error("Exception during execution of SpringSecurity application", throwable);
         String errorMessage = (throwable != null ? throwable.getMessage() : "Unknown error");
-        model.addAttribute("errorMessage", errorMessage);
+        model.addAttribute("errorMessages", Collections.singletonList(errorMessage));
         model.addAttribute("httpStatus", HttpStatus.INTERNAL_SERVER_ERROR);
         return "error";
     }
