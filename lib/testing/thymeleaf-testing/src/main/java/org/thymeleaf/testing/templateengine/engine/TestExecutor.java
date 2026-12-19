@@ -28,6 +28,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -354,23 +355,45 @@ public final class TestExecutor {
         
         this.reporter.parallelizerStart(context.getExecutionId(), context.getNestingLevel(), parallelizer);
         
-        for (int i = 1; i <= numThreads; i++) {
-            final ExecutorTask task =  new ExecutorTask(this, parallelizer, context, i);
-            final FutureTask<TestExecutionResult> futureTask = new FutureTask<TestExecutionResult>(task);
-            tasks.add(futureTask);
-            threadExecutor.execute(futureTask);
+        Throwable failure = null;
+
+        try {
+
+            for (int i = 1; i <= numThreads; i++) {
+                final ExecutorTask task =  new ExecutorTask(this, parallelizer, context, i);
+                final FutureTask<TestExecutionResult> futureTask = new FutureTask<TestExecutionResult>(task);
+                tasks.add(futureTask);
+                threadExecutor.execute(futureTask);
+            }
+
+            // All threads should have finished before any failures are thrown
+            for (final FutureTask<TestExecutionResult> futureTask : tasks) {
+                try {
+                    result.addResult(futureTask.get());
+                } catch (final ExecutionException e) {
+                    if (failure == null) {
+                        failure = e.getCause();
+                    }
+                }
+            }
+
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new TestEngineExecutionException("Interrupted while waiting for parallel threads to finish", e);
+        } finally {
+            threadExecutor.shutdown();
         }
 
-        for (final FutureTask<TestExecutionResult> futureTask : tasks) {
-            try {
-                result.addResult(futureTask.get());
-            } catch (final Throwable t) {
-                t.printStackTrace();
-            }
+        if (failure instanceof RuntimeException) {
+            throw (RuntimeException) failure;
         }
-        
-        threadExecutor.shutdown();
-        
+        if (failure instanceof Error) {
+            throw (Error) failure;
+        }
+        if (failure != null) {
+            throw new TestEngineExecutionException("Error executing parallel thread", failure);
+        }
+
         this.reporter.parallelizerEnd(
                 context.getExecutionId(), context.getNestingLevel(), parallelizer,
                 result.getTotalTestsOk(), result.getTotalTestsExecuted(), 
