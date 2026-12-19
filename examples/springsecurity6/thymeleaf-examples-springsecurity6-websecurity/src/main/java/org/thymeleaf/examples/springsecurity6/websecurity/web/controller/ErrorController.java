@@ -21,13 +21,15 @@ package org.thymeleaf.examples.springsecurity6.websecurity.web.controller;
 
 import java.util.Collections;
 
+import jakarta.servlet.http.HttpServletResponse;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.ui.Model;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ResponseStatus;
 
 @ControllerAdvice
 public class ErrorController {
@@ -35,12 +37,16 @@ public class ErrorController {
     private static Logger logger = LoggerFactory.getLogger(ErrorController.class);
 
     @ExceptionHandler(Throwable.class)
-    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    public String exception(final Throwable throwable, final Model model) {
+    public String exception(final Throwable throwable, final Model model, final HttpServletResponse response) {
         logger.error("Exception during execution of SpringSecurity application", throwable);
         String errorMessage = (throwable != null ? throwable.getMessage() : "Unknown error");
+        HttpStatus httpStatus = HttpStatus.INTERNAL_SERVER_ERROR;
+        if (throwable instanceof ErrorResponse) {
+            httpStatus = HttpStatus.valueOf(((ErrorResponse) throwable).getStatusCode().value());
+        }
+        response.setStatus(httpStatus.value());
         model.addAttribute("errorMessages", Collections.singletonList(errorMessage));
-        model.addAttribute("httpStatus", HttpStatus.INTERNAL_SERVER_ERROR);
+        model.addAttribute("httpStatus", httpStatus);
         return "error";
     }
 

@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -67,14 +69,15 @@ public class MainController {
     /** Error page. */
     @RequestMapping("/error.html")
     public String error(HttpServletRequest request, Model model) {
-        model.addAttribute("errorCode", "Error " + request.getAttribute("javax.servlet.error.status_code"));
-        Throwable throwable = (Throwable) request.getAttribute("javax.servlet.error.exception");
+        Integer statusCode = (Integer) request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
+        Throwable throwable = (Throwable) request.getAttribute(RequestDispatcher.ERROR_EXCEPTION);
         List<String> errorMessages = new ArrayList<>();
         while (throwable != null) {
             errorMessages.add(throwable.getMessage());
             throwable = throwable.getCause();
         }
         model.addAttribute("errorMessages", errorMessages);
+        model.addAttribute("httpStatus", (statusCode != null ? HttpStatus.valueOf(statusCode) : HttpStatus.INTERNAL_SERVER_ERROR));
         return "error";
     }
 

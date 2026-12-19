@@ -50,6 +50,7 @@ public class SpringSecurityConfig {
                             new AntPathRequestMatcher("/"),
                             new AntPathRequestMatcher("/index.html"),
                             new AntPathRequestMatcher("/login.html"),
+                            new AntPathRequestMatcher("/login-error.html"),
                             new AntPathRequestMatcher("/css/**"),
                             new AntPathRequestMatcher("/favicon.ico")).permitAll()
                     .requestMatchers(new AntPathRequestMatcher("/admin/**")).hasRole("ADMIN")
