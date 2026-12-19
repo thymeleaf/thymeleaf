@@ -337,11 +337,11 @@ public class StandardLinkBuilder extends AbstractLinkBuilder {
         /*
          * Search {templateVar} in linkBase, and replace with value.
          * Parameters can be multivalued, in which case they will be comma-separated.
-         * Parameter values will be URL-path-encoded. If there is a '?' char, only parameter values before this
-         * char will be URL-path-encoded, whereas parameters after it will be URL-query-encoded.
+         * Parameter values will be URL-path-encoded. If there is a '?' char, only parameter values before the
+         * first one will be URL-path-encoded, whereas parameters after it will be URL-query-encoded.
          */
 
-        final int questionMarkPosition = findCharInSequence(linkBase, '?');
+        int questionMarkPosition = linkBase.indexOf("?");
 
         final Set<String> parameterNames = parameters.keySet();
         Set<String> alreadyProcessedParameters = null;
@@ -392,6 +392,10 @@ public class StandardLinkBuilder extends AbstractLinkBuilder {
                                 (escapeAsPathSegment ? UriEscape.escapeUriPathSegment(templateReplacement) : UriEscape.escapeUriPath(templateReplacement))
                                 : UriEscape.escapeUriQueryParam(templateReplacement));
                 linkBase.replace(start, start + templateLen, escapedReplacement);
+                if (start < questionMarkPosition) {
+                    // The replacement might have moved the '?' char
+                    questionMarkPosition += escapedReplacement.length() - templateLen;
+                }
                 start = linkBase.indexOf(template, start + templateReplacementLen);
             }
 

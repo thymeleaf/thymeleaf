@@ -20,6 +20,8 @@
 package org.thymeleaf.linkbuilder;
 
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -103,6 +105,47 @@ public class StandardLinkBuilderTest {
     public void testOtherLinksWithVariableTemplatesAllowed(final String base, final String value, final String expected) {
         Assertions.assertEquals(
                 expected, new StandardLinkBuilder().buildLink(CONTEXT, base, Collections.singletonMap("p", value)));
+    }
+
+
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            // Variables after the '?'
+            "order/{orderId}/items?sort={sort}          | 123                  | R&D       | order/123/items?sort=R%26D",
+            "order/{orderId}/items?sort={sort}          | 42                   | R&D       | order/42/items?sort=R%26D",
+            "order/{orderId}/items?sort={sort}          | 42                   | C++       | order/42/items?sort=C%2B%2B",
+            "order/{orderId}/items?sort={sort}          | ''                   | R&D       | order//items?sort=R%26D",
+            "order/{orderId}/items?sort={sort}          | 12345678901          | R&D       | order/12345678901/items?sort=R%26D",
+            "items?id={orderId}&sort={sort}             | 42                   | R&D       | items?id=42&sort=R%26D",
+            // Variables before the '?'
+            "{orderId}/file/{sort}?v=1                  | 42                   | what?.txt | 42/file/what%3F.txt?v=1",
+            "{orderId}/file/{sort}?v=1                  | 12345678901234567890 | what?.txt | 12345678901234567890/file/what%3F.txt?v=1",
+            "{/orderId}/file/{/sort}?v=1                | 42                   | a/b       | 42/file/a%2Fb?v=1",
+            "{/orderId}/file/{/sort}?v=1                | 12345678901234567890 | a/b       | 12345678901234567890/file/a%2Fb?v=1",
+            // Variables appearing several times
+            "{orderId}/{orderId}?id={orderId}&s={sort}  | 1&2                  | R&D       | 1&2/1&2?id=1%262&s=R%26D",
+            "{orderId}/{sort}/{orderId}/{sort}?s={sort} | 12345678901234567890 | a?b&c     | 12345678901234567890/a%3Fb&c/12345678901234567890/a%3Fb&c?s=a?b%26c",
+            // More than one '?'
+            "page?to={orderId}?s={sort}                 | a&b                  | R&D       | page?to=a%26b?s=R%26D",
+            // No '?'
+            "order/{orderId}/{sort}                     | 42                   | what?.txt | order/42/what%3F.txt",
+            "order/{orderId}/items                      | 42                   | R&D       | order/42/items?sort=R%26D"
+    })
+    public void testEscapingOfVariableTemplates(
+            final String base, final String orderId, final String sort, final String expected) {
+
+        final Map<String,Object> parameters = new LinkedHashMap<>();
+        parameters.put("orderId", orderId);
+        parameters.put("sort", sort);
+        Assertions.assertEquals(expected, new StandardLinkBuilder().buildLink(CONTEXT, base, parameters));
+
+        // The order in which parameters are specified should make no difference
+        final Map<String,Object> reversedParameters = new LinkedHashMap<>();
+        reversedParameters.put("sort", sort);
+        reversedParameters.put("orderId", orderId);
+        Assertions.assertEquals(expected, new StandardLinkBuilder().buildLink(CONTEXT, base, reversedParameters));
+
     }
 
 
