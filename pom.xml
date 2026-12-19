@@ -32,7 +32,7 @@
   <version>3.1.8-SNAPSHOT</version>
   <name>thymeleaf parent</name>
   <description>Modern server-side Java template engine for both web and standalone environments</description>
-  <url>http://www.thymeleaf.org</url>
+  <url>https://www.thymeleaf.org</url>
 
   <organization>
     <name>Thymeleaf</name>
