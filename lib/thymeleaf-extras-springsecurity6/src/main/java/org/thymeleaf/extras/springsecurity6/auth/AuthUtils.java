@@ -478,7 +478,7 @@ public final class AuthUtils {
         }
 
         private static boolean isAuthenticated(final Authentication authentication) {
-            return authentication != null && !isAnonymous(authentication);
+            return authentication != null && authentication.isAuthenticated() && !isAnonymous(authentication);
         }
 
         private static boolean isRememberMe(final Authentication authentication) {
