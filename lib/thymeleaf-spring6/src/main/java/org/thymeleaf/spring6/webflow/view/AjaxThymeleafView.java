@@ -48,7 +48,13 @@ import org.thymeleaf.spring6.view.ThymeleafView;
  * </p>
  * <p>
  *   This view searches for a comma-separated list of <i>markup selectors</i> in a request
- *   parameter called {@code fragments}.
+ *   parameter called {@code fragments}. The length of this parameter is limited to 1,000 characters.
+ * </p>
+ * <p>
+ *   Note that selected fragments are rendered on their own: the attributes of the elements containing them in
+ *   the template (e.g. {@code th:if}) are not executed. Subclasses can override
+ *   {@link #getRenderFragments(Map, HttpServletRequest, HttpServletResponse)} in order to restrict the
+ *   fragments that can be rendered.
  * </p>
  *
  * @author Daniel Fern&aacute;ndez
@@ -61,6 +67,7 @@ public class AjaxThymeleafView extends ThymeleafView implements AjaxEnabledView 
     private static final Logger vlogger = LoggerFactory.getLogger(AjaxThymeleafView.class);
 
     private static final String FRAGMENTS_PARAM = "fragments";
+    private static final int FRAGMENTS_PARAM_MAX_LENGTH = 1000;
 
 
     private AjaxHandler ajaxHandler = null;
@@ -126,6 +133,11 @@ public class AjaxThymeleafView extends ThymeleafView implements AjaxEnabledView 
     protected Set<String> getRenderFragments(
             final Map model, final HttpServletRequest request, final HttpServletResponse response) {
         final String fragmentsParam = request.getParameter(FRAGMENTS_PARAM);
+        if (fragmentsParam != null && fragmentsParam.length() > FRAGMENTS_PARAM_MAX_LENGTH) {
+            throw new IllegalArgumentException(
+                    "Request parameter \"" + FRAGMENTS_PARAM + "\" cannot be longer than " +
+                    FRAGMENTS_PARAM_MAX_LENGTH + " characters");
+        }
         final String[] renderFragments = StringUtils.commaDelimitedListToStringArray(fragmentsParam);
         if (renderFragments.length == 0) {
             return null;

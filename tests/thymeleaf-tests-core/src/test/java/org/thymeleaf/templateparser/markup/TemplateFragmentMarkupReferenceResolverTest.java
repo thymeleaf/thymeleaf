@@ -46,22 +46,22 @@ public class TemplateFragmentMarkupReferenceResolverTest {
         final String result01 = rr01.resolveSelectorFromReference("abc");
         final String result02 = rr01.resolveSelectorFromReference("abc");
         Assertions.assertEquals("/[ref='abc' or data-ref='abc' or fragment='abc' or data-fragment='abc' or fragment^='abc(' or data-fragment^='abc(' or fragment^='abc (' or data-fragment^='abc (']", result01);
-        Assertions.assertSame(result01, result02);
+        Assertions.assertEquals(result01, result02);
 
         final String result03 = rr02.resolveSelectorFromReference("abc");
         final String result04 = rr02.resolveSelectorFromReference("abc");
         Assertions.assertEquals("/[th:ref='abc' or data-th-ref='abc' or th:fragment='abc' or data-th-fragment='abc' or th:fragment^='abc(' or data-th-fragment^='abc(' or th:fragment^='abc (' or data-th-fragment^='abc (']", result03);
-        Assertions.assertSame(result03, result04);
+        Assertions.assertEquals(result03, result04);
 
         final String result05 = rr05.resolveSelectorFromReference("abc");
         final String result06 = rr05.resolveSelectorFromReference("abc");
         Assertions.assertEquals("/[q:ref='abc' or data-q-ref='abc' or q:fragment='abc' or data-q-fragment='abc' or q:fragment^='abc(' or data-q-fragment^='abc(' or q:fragment^='abc (' or data-q-fragment^='abc (']", result05);
-        Assertions.assertSame(result05, result06);
+        Assertions.assertEquals(result05, result06);
 
         final String result07 = rr02.resolveSelectorFromReference("abc");
         final String result08 = rr02.resolveSelectorFromReference("abc");
         Assertions.assertEquals("/[th:ref='abc' or data-th-ref='abc' or th:fragment='abc' or data-th-fragment='abc' or th:fragment^='abc(' or data-th-fragment^='abc(' or th:fragment^='abc (' or data-th-fragment^='abc (']", result07);
-        Assertions.assertSame(result07, result08);
+        Assertions.assertEquals(result07, result08);
 
     }
 
@@ -82,22 +82,22 @@ public class TemplateFragmentMarkupReferenceResolverTest {
         final String result01 = rr01.resolveSelectorFromReference("abc");
         final String result02 = rr01.resolveSelectorFromReference("abc");
         Assertions.assertEquals("/[ref='abc' or fragment='abc' or fragment^='abc(' or fragment^='abc (']", result01);
-        Assertions.assertSame(result01, result02);
+        Assertions.assertEquals(result01, result02);
 
         final String result03 = rr02.resolveSelectorFromReference("abc");
         final String result04 = rr02.resolveSelectorFromReference("abc");
         Assertions.assertEquals("/[th:ref='abc' or th:fragment='abc' or th:fragment^='abc(' or th:fragment^='abc (']", result03);
-        Assertions.assertSame(result03, result04);
+        Assertions.assertEquals(result03, result04);
 
         final String result05 = rr05.resolveSelectorFromReference("abc");
         final String result06 = rr05.resolveSelectorFromReference("abc");
         Assertions.assertEquals("/[q:ref='abc' or q:fragment='abc' or q:fragment^='abc(' or q:fragment^='abc (']", result05);
-        Assertions.assertSame(result05, result06);
+        Assertions.assertEquals(result05, result06);
 
         final String result07 = rr02.resolveSelectorFromReference("abc");
         final String result08 = rr02.resolveSelectorFromReference("abc");
         Assertions.assertEquals("/[th:ref='abc' or th:fragment='abc' or th:fragment^='abc(' or th:fragment^='abc (']", result07);
-        Assertions.assertSame(result07, result08);
+        Assertions.assertEquals(result07, result08);
 
     }
 

@@ -48,7 +48,6 @@ final class TemplateFragmentMarkupReferenceResolver implements IMarkupSelectorRe
             "/[%1$s:ref='%%1$s' or %1$s:fragment='%%1$s' or %1$s:fragment^='%%1$s(' or %1$s:fragment^='%%1$s (']";
 
 
-    private final ConcurrentHashMap<String,String> selectorsByReference = new ConcurrentHashMap<String, String>(20);
     private final String resolverFormat;
 
 
@@ -114,13 +113,7 @@ final class TemplateFragmentMarkupReferenceResolver implements IMarkupSelectorRe
 
     public String resolveSelectorFromReference(final String reference) {
         Validate.notNull(reference, "Reference cannot be null");
-        final String selector = this.selectorsByReference.get(reference);
-        if (selector != null) {
-            return selector;
-        }
-        final String newSelector = String.format(this.resolverFormat, reference);
-        this.selectorsByReference.put(reference, newSelector);
-        return newSelector;
+        return String.format(this.resolverFormat, reference);
     }
 
 }
