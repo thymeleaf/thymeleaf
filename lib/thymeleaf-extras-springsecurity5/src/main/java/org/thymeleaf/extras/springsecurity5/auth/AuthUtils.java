@@ -478,7 +478,7 @@ public final class AuthUtils {
         }
 
         private static boolean isAuthenticated(final Authentication authentication) {
-            return !isAnonymous(authentication);
+            return authentication != null && !isAnonymous(authentication);
         }
 
         private static boolean isRememberMe(final Authentication authentication) {
@@ -486,8 +486,7 @@ public final class AuthUtils {
         }
 
         private static boolean isFullyAuthenticated(final Authentication authentication) {
-            return !trustResolver.isAnonymous(authentication)
-                    && !trustResolver.isRememberMe(authentication);
+            return isAuthenticated(authentication) && !isRememberMe(authentication);
         }
 
 
