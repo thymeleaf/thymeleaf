@@ -440,7 +440,7 @@ public final class ClassLoaderUtils {
 
 
     /*
-     * This method determines whether it is known that a this class loader is a a child of another one, or equal to it.
+     * This method determines whether it is known that this class loader is a child of another one, or equal to it.
      * The "known" part is because SecurityManager could be preventing us from knowing such information.
      */
     private static boolean isKnownClassLoaderAccessibleFrom(final ClassLoader accessibleCL, final ClassLoader fromCL) {
@@ -468,7 +468,7 @@ public final class ClassLoaderUtils {
 
 
     /*
-     * This method determines whether it is known that a this class loader is a "leaf", in the sense that
+     * This method determines whether it is known that this class loader is a "leaf", in the sense that
      * going up through its hierarchy we are able to find both the class class loader and the system class
      * loader. This is used for determining whether we should be confident on the thread-context class loader
      * delegation mechanism or rather try to perform class/resource resolution manually on the other class loaders.

@@ -444,8 +444,8 @@ public final class FragmentExpression extends SimpleExpression {
         final IStandardExpression templateNameExpression = expression.getTemplateName();
         final Object templateNameExpressionResult;
         if (templateNameExpression != null) {
-            // Note we will apply restricted variable access for resolving template names in fragment specs. This
-            // protects against the possibility of code injection attacks from request parameters.
+            // Note template names in fragment specs are always resolved in restricted expression execution mode,
+            // independently of the mode being applied to the rest of the fragment expression.
             templateNameExpressionResult = templateNameExpression.execute(context, StandardExpressionExecutionContext.RESTRICTED);
             // We actually DO allow this expression to return null. It can be a way to signal we want to execute the
             // fragment on the current template.
