@@ -314,9 +314,6 @@ public final class ExpressionUtils {
                     "org.springframework.security.authentication.AuthenticationProvider",
                     "org.springframework.security.authentication.ReactiveAuthenticationManager",
                     "org.springframework.security.core.session.SessionRegistry",
-                    "org.springframework.security.core.userdetails.ReactiveUserDetailsService",
-                    "org.springframework.security.core.userdetails.UserDetailsPasswordService",
-                    "org.springframework.security.core.userdetails.UserDetailsService",
                     "org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager",
                     "org.springframework.security.oauth2.client.OAuth2AuthorizedClientService",
                     "org.springframework.security.oauth2.client.ReactiveOAuth2AuthorizedClientService",
@@ -327,6 +324,14 @@ public final class ExpressionUtils {
                     "org.springframework.security.web.context.SecurityContextRepository",
                     "org.springframework.security.web.server.context.ServerSecurityContextRepository"));
     private static final Set<Class<?>> BLOCKED_MEMBER_CALL_JAVA_SUPERS;
+    // Interfaces that applications usually implement in their own services, so only the members of these services
+    // that come from the framework are blocked
+    private static final Set<String> BLOCKED_FRAMEWORK_MEMBER_CALL_JAVA_SUPERS_NAMES =
+            new HashSet<>(Arrays.asList(
+                    "org.springframework.security.core.userdetails.ReactiveUserDetailsService",
+                    "org.springframework.security.core.userdetails.UserDetailsPasswordService",
+                    "org.springframework.security.core.userdetails.UserDetailsService"));
+    private static final Set<Class<?>> BLOCKED_FRAMEWORK_MEMBER_CALL_JAVA_SUPERS;
 
     // Web servers and application servers, including the adapters of embedded servers
     private static final Set<String> SERVER_PACKAGE_NAME_PREFIXES =
@@ -577,6 +582,7 @@ public final class ExpressionUtils {
         ALLOWED_JAVA_CLASS_NAMES = ALLOWED_JAVA_CLASSES.stream().map(Class::getName).collect(Collectors.toSet());
         ALLOWED_JAVA_SUPERS_NAMES = ALLOWED_JAVA_SUPERS.stream().map(Class::getName).collect(Collectors.toSet());
         BLOCKED_MEMBER_CALL_JAVA_SUPERS = loadAvailableClasses(BLOCKED_MEMBER_CALL_JAVA_SUPERS_NAMES);
+        BLOCKED_FRAMEWORK_MEMBER_CALL_JAVA_SUPERS = loadAvailableClasses(BLOCKED_FRAMEWORK_MEMBER_CALL_JAVA_SUPERS_NAMES);
         RESTRICTED_BLOCKED_MEMBER_CALL_JAVA_SUPERS = loadAvailableClasses(RESTRICTED_BLOCKED_MEMBER_CALL_JAVA_SUPERS_NAMES);
         ALLOWED_MEMBER_CALLS_BY_TYPE = loadAvailableClasses(ALLOWED_MEMBER_CALLS_BY_TYPE_NAME);
         BLOCKED_MEMBER_CALLS_BY_TYPE = loadAvailableClasses(BLOCKED_MEMBER_CALLS_BY_TYPE_NAME);
@@ -1174,6 +1180,23 @@ public final class ExpressionUtils {
         }
 
         final Set<Class<?>> supertypes = allSupertypes(type);
+        if (BLOCKED_FRAMEWORK_MEMBER_CALL_JAVA_SUPERS.stream().anyMatch(i -> i.isAssignableFrom(type))) {
+            for (final Class<?> supertype : supertypes) {
+                if (supertype.getName().startsWith("org.springframework.")) {
+                    for (final Method method : supertype.getMethods()) {
+                        if (method.getDeclaringClass() != Object.class) {
+                            blocked.add(method.getName());
+                        }
+                    }
+                    final List<Field> supertypeFields = new ArrayList<>();
+                    addPublicFields(supertype, supertypeFields);
+                    for (final Field field : supertypeFields) {
+                        blocked.add(field.getName());
+                    }
+                }
+            }
+        }
+
         if (isServerObjectType(type)) {
             final Set<String> servletApiMethods = new HashSet<>();
             for (final Class<?> supertype : supertypes) {
