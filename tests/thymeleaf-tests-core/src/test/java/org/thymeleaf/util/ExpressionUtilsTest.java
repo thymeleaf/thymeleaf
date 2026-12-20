@@ -36,6 +36,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import javax.sql.DataSource;
 import javax.tools.ToolProvider;
 
 import org.junit.jupiter.api.Assertions;
@@ -318,6 +319,63 @@ public final class ExpressionUtilsTest {
 
 
     @Test
+    public void applicationObjectsWithServerInterfacesTest() throws Exception {
+        final String[] interfaceNames = {
+                "com.ibm.ws.X", "org.apache.openejb.core.ivm.X", "org.glassfish.hk2.api.X",
+                "org.jboss.as.ee.component.serialization.X", "org.jboss.weld.proxy.X", "weblogic.X" };
+        for (final String interfaceName : interfaceNames) {
+            final Class<?> serverInterface =
+                    compile(interfaceName, "public interface %s extends Runnable { int serverMethod(); }");
+            final Object proxy = createTestProxy(PublicTestProxied.class, serverInterface);
+            Assertions.assertFalse(isMemberForbidden(proxy, "getValue"), interfaceName);
+            Assertions.assertFalse(isMemberAccessForbiddenInRestrictedMode(proxy), interfaceName);
+            Assertions.assertTrue(isMemberForbidden(proxy, "serverMethod"), interfaceName);
+            Assertions.assertTrue(isMemberForbidden(proxy, "run"), interfaceName);
+        }
+    }
+
+
+    @Test
+    public void objectsWithBlockedInterfacesTest() throws Exception {
+        final Class<?> serverInterface =
+                compile("org.jboss.weld.proxy.Y", "public interface %s { int serverMethod(); }");
+        final Object proxy = createTestProxy(PublicTestProxied.class, DataSource.class, serverInterface);
+        Assertions.assertTrue(isMemberForbidden(proxy, "getValue"));
+        Assertions.assertTrue(isMemberForbidden(proxy, "getConnection"));
+        Assertions.assertTrue(isMemberForbidden(proxy, "serverMethod"));
+    }
+
+
+    @Test
+    public void objectsExtendingServerClassesTest() throws Exception {
+        compile("org.apache.catalina.X", "public class %s { }");
+        final Object object =
+                compile("org.whatever.Y",
+                        "public class %s extends org.apache.catalina.X { public int getValue() { return 10; } }")
+                        .getDeclaredConstructor().newInstance();
+        Assertions.assertTrue(isMemberForbidden(object, "getValue"));
+        Assertions.assertTrue(isMemberAccessForbiddenInRestrictedMode(object));
+    }
+
+
+    @Test
+    public void nonServerTypesInServerPackagesTest() throws Exception {
+        final String[] allowed = {
+                "io.netty.handler.codec.http.HttpHeaders", "org.glassfish.json.X",
+                "org.jboss.weld.generated.proxies.app.X" };
+        for (final String typeName : allowed) {
+            final Object object = createTestObject(typeName);
+            Assertions.assertFalse(isMemberForbidden(object, "getValue"), typeName);
+        }
+        final String[] forbidden = { "io.netty.handler.codec.http.X", "org.glassfish.X", "org.jboss.weld.X" };
+        for (final String typeName : forbidden) {
+            final Object object = createTestObject(typeName);
+            Assertions.assertTrue(isMemberForbidden(object, "getValue"), typeName);
+        }
+    }
+
+
+    @Test
     public void methodsWithGenericTypesNotAvailableTest() throws Exception {
         final Class<?> type = compile("org.whatever.X",
                 "public class %s {"
@@ -336,6 +394,20 @@ public final class ExpressionUtilsTest {
 
 
 
+    private static Object createTestProxy(final Class<?>... interfaces) {
+        return Proxy.newProxyInstance(
+                interfaces[interfaces.length - 1].getClassLoader(),
+                interfaces,
+                (proxy, method, args) -> Integer.valueOf(10));
+    }
+
+
+    private Object createTestObject(final String typeName) throws Exception {
+        return compile(typeName, "public class %s { public int getValue() { return 10; } }")
+                .getDeclaredConstructor().newInstance();
+    }
+
+
     private Class<?> compile(final String typeName, final String code) throws Exception {
         final int packageEnd = typeName.lastIndexOf('.');
         final String simpleName = typeName.substring(packageEnd + 1);
@@ -345,7 +417,8 @@ public final class ExpressionUtilsTest {
                 ("package " + typeName.substring(0, packageEnd) + "; " + String.format(code, simpleName))
                         .getBytes(StandardCharsets.US_ASCII));
         Assertions.assertEquals(0,
-                ToolProvider.getSystemJavaCompiler().run(null, null, null, "-proc:none", source.toString()));
+                ToolProvider.getSystemJavaCompiler().run(
+                        null, null, null, "-proc:none", "-cp", this.folder.toString(), source.toString()));
         return Class.forName(typeName, false,
                 new URLClassLoader(new URL[] { this.folder.toUri().toURL() }, getClass().getClassLoader()));
     }
@@ -370,6 +443,10 @@ public final class ExpressionUtilsTest {
 
     }
 
+
+    public interface PublicTestProxied {
+        int getValue();
+    }
 
     interface TestProxied {
         int getValue();

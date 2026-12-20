@@ -339,6 +339,12 @@ public final class ExpressionUtils {
                     "org.springframework.boot.tomcat.", "org.springframework.boot.undertow.",
                     "org.springframework.boot.web.embedded.", "org.wildfly.", "org.xnio.",
                     "reactor.netty.", "weblogic."));
+    // Types in the packages above that are not server objects: JSON objects, HTTP headers and parameters, and
+    // proxies of application classes without a package
+    private static final Set<String> NON_SERVER_TYPE_NAME_PREFIXES =
+            new HashSet<>(Arrays.asList(
+                    "io.netty.handler.codec.http.HttpHeaders", "org.glassfish.json.",
+                    "org.jboss.weld.generated.proxies."));
     private static final Set<String> RESTRICTED_BLOCKED_MEMBER_CALL_JAVA_SUPERS_NAMES =
             new HashSet<>(Arrays.asList(
                     // jakarta.servlet, javax.servlet
@@ -896,25 +902,30 @@ public final class ExpressionUtils {
         if (RESTRICTED_BLOCKED_MEMBER_CALL_JAVA_SUPERS.stream().anyMatch(i -> i.isAssignableFrom(type))) {
             return true;
         }
-        // The whole type hierarchy is checked, as servers and frameworks can extend each other's classes
-        final Deque<Class<?>> pending = new ArrayDeque<>();
-        final Set<Class<?>> visited = new HashSet<>();
-        pending.add(type);
-        while (!pending.isEmpty()) {
-            final Class<?> current = pending.poll();
-            if (!visited.add(current)) {
-                continue;
-            }
-            final String typeName = current.getName();
-            if (SERVER_PACKAGE_NAME_PREFIXES.stream().anyMatch(typeName::startsWith)) {
+        return isServerObjectType(type);
+    }
+
+
+    // Interfaces are not checked, as servers add their own to the proxies they create for application objects
+    private static boolean isServerObjectType(final Class<?> type) {
+        for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+            if (isServerType(c)) {
                 return true;
             }
-            if (current.getSuperclass() != null) {
-                pending.add(current.getSuperclass());
-            }
-            pending.addAll(Arrays.asList(current.getInterfaces()));
         }
         return false;
+    }
+
+
+    private static boolean isServerType(final Class<?> type) {
+        final String typeName = type.getName();
+        return SERVER_PACKAGE_NAME_PREFIXES.stream().anyMatch(typeName::startsWith)
+                && NON_SERVER_TYPE_NAME_PREFIXES.stream().noneMatch(typeName::startsWith);
+    }
+
+
+    private static boolean isServletApiType(final Class<?> type) {
+        return type.getName().startsWith("jakarta.servlet.") || type.getName().startsWith("javax.servlet.");
     }
 
 
@@ -1163,17 +1174,27 @@ public final class ExpressionUtils {
         }
 
         final Set<Class<?>> supertypes = allSupertypes(type);
-        if (supertypes.stream().anyMatch(t -> SERVER_PACKAGE_NAME_PREFIXES.stream().anyMatch(t.getName()::startsWith))) {
+        if (isServerObjectType(type)) {
             final Set<String> servletApiMethods = new HashSet<>();
             for (final Class<?> supertype : supertypes) {
-                if (supertype.isInterface()
-                        && (supertype.getName().startsWith("jakarta.servlet.") || supertype.getName().startsWith("javax.servlet."))) {
+                if (supertype.isInterface() && isServletApiType(supertype)) {
                     for (final Method method : supertype.getDeclaredMethods()) {
                         servletApiMethods.add(method.getName());
                     }
                 }
             }
             rules.put(RULE_SERVER_TYPE, servletApiMethods);
+        } else {
+            for (final Class<?> supertype : supertypes) {
+                if (supertype.isInterface() && isServerType(supertype)) {
+                    for (final Method method : supertype.getMethods()) {
+                        if (!isServletApiType(method.getDeclaringClass())
+                                && !isDeclaredInAllowedSuper(type, method.getName())) {
+                            blocked.add(method.getName());
+                        }
+                    }
+                }
+            }
         }
 
         return Collections.unmodifiableMap(rules);
