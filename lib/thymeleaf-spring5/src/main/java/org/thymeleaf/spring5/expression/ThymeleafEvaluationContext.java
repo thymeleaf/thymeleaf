@@ -676,7 +676,7 @@ public final class ThymeleafEvaluationContext
                         "is" + Character.toUpperCase(name.charAt(0)) + name.substring(1) :
                         "get" + Character.toUpperCase(name.charAt(0)) + name.substring(1);
 
-            if (isMemberForbidden(targetObject, methodEquiv)
+            if ((isMemberForbidden(targetObject, methodEquiv) && !isAllowedBooleanProperty(targetObject, name))
                     || (isMemberForbidden(targetObject, name) && isPublicFieldOrMethod(targetObject, name))) {
                 throw new EvaluationException(
                         String.format(
@@ -690,6 +690,26 @@ public final class ThymeleafEvaluationContext
                                 "Accessing member '%s' is forbidden for type '%s' in this context.",
                                 name, targetObject.getClass()));
             }
+        }
+
+        // Properties whose only getter is an "is" method are checked by the name of that method
+        private boolean isAllowedBooleanProperty(final Object target, final String name) {
+            if (target == null || target instanceof Class<?> || name.isEmpty()) {
+                return false;
+            }
+            final String capitalizedName = Character.toUpperCase(name.charAt(0)) + name.substring(1);
+            final String getterName = "is" + capitalizedName;
+            boolean getterFound = false;
+            for (final Method method : target.getClass().getMethods()) {
+                if (method.getParameterCount() == 0) {
+                    final String methodName = method.getName();
+                    if (methodName.equals("get" + capitalizedName) || methodName.equals("get" + name)) {
+                        return false;
+                    }
+                    getterFound = getterFound || methodName.equals(getterName);
+                }
+            }
+            return getterFound && !isMemberForbidden(target, getterName);
         }
 
         // Properties can also be read from public fields and from methods with the name of the property, which
