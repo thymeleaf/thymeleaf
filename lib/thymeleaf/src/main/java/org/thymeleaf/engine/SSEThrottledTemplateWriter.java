@@ -39,6 +39,7 @@ class SSEThrottledTemplateWriter extends ThrottledTemplateWriter implements ISSE
 
     private boolean eventHasMeta = false;
     private boolean newEvent = true;
+    private boolean lineEndedByCR = false; // A line feed coming next will be part of the same line end
 
 
     SSEThrottledTemplateWriter(final String templateName, final TemplateFlowController flowController) {
@@ -52,6 +53,7 @@ class SSEThrottledTemplateWriter extends ThrottledTemplateWriter implements ISSE
         // char[] are mutable but this is not an issue as this class is package-protected and the code from
         // which this method is called is under control
         this.newEvent = true;
+        this.lineEndedByCR = false;
         this.id = id;
         this.event = event;
     }
@@ -62,7 +64,7 @@ class SSEThrottledTemplateWriter extends ThrottledTemplateWriter implements ISSE
         if (this.event != null) {
             // Write the "event" field
             if (!checkTokenValid(this.event)) {
-                throw new IllegalArgumentException("Event for SSE event cannot contain a newline (\\n) character");
+                throw new IllegalArgumentException("Event for SSE event cannot contain newline (\\n, \\r) characters");
             }
             super.write(SSE_EVENT_PREFIX);
             super.write(this.event);
@@ -72,7 +74,7 @@ class SSEThrottledTemplateWriter extends ThrottledTemplateWriter implements ISSE
         if (this.id != null) {
             // Write the "id" field
             if (!checkTokenValid(this.id)) {
-                throw new IllegalArgumentException("ID for SSE event cannot contain a newline (\\n) character");
+                throw new IllegalArgumentException("ID for SSE event cannot contain newline (\\n, \\r) characters");
             }
             super.write(SSE_ID_PREFIX);
             super.write(this.id);
@@ -103,12 +105,26 @@ class SSEThrottledTemplateWriter extends ThrottledTemplateWriter implements ISSE
             this.newEvent = false;
         }
 
-        super.write(c);
-        if (c == '\n') {
-            // This is a line feed, so we need to write the prefix afterwards
-            super.write(SSE_DATA_PREFIX);
+        final char ch = (char) c; // Only the 16 low-order bits are written, see java.io.Writer
+        if (ch == '\n' && this.lineEndedByCR) {
+            this.lineEndedByCR = false;
+            return;
         }
 
+        this.lineEndedByCR = (ch == '\r');
+        if (ch == '\n' || ch == '\r') {
+            writeLineEnd();
+        } else {
+            super.write(c);
+        }
+
+    }
+
+
+    // All line ends (line feed, carriage return, or both) are written as a line feed, then the prefix for the next line
+    private void writeLineEnd() throws IOException {
+        super.write('\n');
+        super.write(SSE_DATA_PREFIX);
     }
 
 
@@ -147,10 +163,19 @@ class SSEThrottledTemplateWriter extends ThrottledTemplateWriter implements ISSE
         final int maxi = (off + len);
         while (i < maxi) {
             c = str.charAt(i++);
-            if (c == '\n') {
-                // This is a line feed, so we write everything until this point, then the prefix, then we continue
-                super.write(str, x, (i - x));
-                super.write(SSE_DATA_PREFIX);
+            if (c == '\n' && this.lineEndedByCR) {
+                // The line end was already written, so we just skip this
+                this.lineEndedByCR = false;
+                x = i;
+                continue;
+            }
+            this.lineEndedByCR = (c == '\r');
+            if (c == '\n' || c == '\r') {
+                // This is a line end, so we write everything until this point, then the line end, then we continue
+                if (x < (i - 1)) {
+                    super.write(str, x, (i - 1 - x));
+                }
+                writeLineEnd();
                 x = i;
             }
         }
@@ -197,10 +222,19 @@ class SSEThrottledTemplateWriter extends ThrottledTemplateWriter implements ISSE
         final int maxi = (off + len);
         while (i < maxi) {
             c = cbuf[i++];
-            if (c == '\n') {
-                // This is a line feed, so we write everything until this point, then the prefix, then we continue
-                super.write(cbuf, x, (i - x));
-                super.write(SSE_DATA_PREFIX);
+            if (c == '\n' && this.lineEndedByCR) {
+                // The line end was already written, so we just skip this
+                this.lineEndedByCR = false;
+                x = i;
+                continue;
+            }
+            this.lineEndedByCR = (c == '\r');
+            if (c == '\n' || c == '\r') {
+                // This is a line end, so we write everything until this point, then the line end, then we continue
+                if (x < (i - 1)) {
+                    super.write(cbuf, x, (i - 1 - x));
+                }
+                writeLineEnd();
                 x = i;
             }
         }
@@ -212,13 +246,13 @@ class SSEThrottledTemplateWriter extends ThrottledTemplateWriter implements ISSE
     }
 
 
-    // Used to check internally that neither event names nor IDs contain line feeds
+    // Used to check internally that neither event names nor IDs contain line ends
     private static boolean checkTokenValid(final char[] token) {
         if (token == null || token.length == 0) {
             return true;
         }
         for (int i = 0; i < token.length; i++) {
-            if (token[i] == '\n') {
+            if (token[i] == '\n' || token[i] == '\r') {
                 return false;
             }
 
