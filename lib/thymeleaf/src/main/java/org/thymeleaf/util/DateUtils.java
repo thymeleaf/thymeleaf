@@ -51,7 +51,7 @@ public final class DateUtils {
      *
      * Note SimpleDateFormat objects are NOT thread-safe, so use of this object must be synchronized.
      */
-    private static final SimpleDateFormat ISO8601_DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZZZ");
+    private static final SimpleDateFormat ISO8601_DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZZZ", Locale.ROOT);
 
     
     
@@ -579,7 +579,7 @@ public final class DateUtils {
 
         final StringBuilder strBuilder = new StringBuilder(formatted.length() + 1);
         strBuilder.append(formatted);
-        strBuilder.insert(26, ':');
+        strBuilder.insert(strBuilder.length() - 2, ':');
 
         return strBuilder.toString();
 

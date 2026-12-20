@@ -35,6 +35,7 @@ import java.util.Calendar;
 import java.util.Collection;
 import java.util.Date;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import com.fasterxml.jackson.core.JsonGenerator;
@@ -520,7 +521,7 @@ public final class StandardJavaScriptSerializer implements IStandardJavaScriptSe
 
         JacksonThymeleafISO8601DateFormat() {
             super();
-            this.dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZZZ");
+            this.dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZZZ", Locale.ROOT);
             setCalendar(this.dateFormat.getCalendar());
             setNumberFormat(this.dateFormat.getNumberFormat());
         }
@@ -529,7 +530,7 @@ public final class StandardJavaScriptSerializer implements IStandardJavaScriptSe
         @Override
         public StringBuffer format(final Date date, final StringBuffer toAppendTo, final FieldPosition fieldPosition) {
             final StringBuffer formatted = this.dateFormat.format(date, toAppendTo, fieldPosition);
-            formatted.insert(26, ':');
+            formatted.insert(formatted.length() - 2, ':');
             return formatted;
         }
 
