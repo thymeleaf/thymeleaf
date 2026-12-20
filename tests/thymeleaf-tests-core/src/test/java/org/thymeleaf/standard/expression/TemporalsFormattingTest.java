@@ -23,6 +23,7 @@ import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.Year;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -109,6 +110,46 @@ public class TemporalsFormattingTest {
         assertEqualsNormalized("11:59:00 PM", temporals.format(time, "MEDIUM", Locale.US));
         assertEqualsNormalized("11:59:00 PM Z", temporals.format(time, "LONG", Locale.US));
         assertEqualsNormalized("11:59:00 PM Z", temporals.format(time, "FULL", Locale.US));
+    }
+
+    @Test
+    public void testFormatStandardPatternAndZone() {
+        ZonedDateTime time = ZonedDateTime.of(2015, 12, 31, 3, 59, 45, 0, ZoneOffset.UTC);
+        Temporal[] temporalObjects =
+            new Temporal[] { time, time.toOffsetDateTime(), time.toInstant(), time.toLocalDateTime() };
+        for (Temporal temporal : temporalObjects) {
+            for (FormatStyle style : FormatStyle.values()) {
+                DateTimeFormatter formatter = DateTimeFormatter.ofLocalizedDateTime(style).withLocale(Locale.US);
+                for (String zone : new String[] { "America/New_York", "Asia/Tokyo", "Etc/GMT+5", "+02:00" }) {
+                    String expected = formatter.format(time.withZoneSameInstant(ZoneId.of(zone)));
+                    assertEqualsNormalized(expected, temporals.format(temporal, style.name(), zone));
+                }
+                assertEqualsNormalized(formatter.format(time), temporals.format(temporal, style.name()));
+            }
+            String shortFormat = temporals.format(temporal, "SHORT", "America/New_York");
+            assertTrue(shortFormat.startsWith("12/30/15"), shortFormat);
+            assertTrue(shortFormat.contains("10:59"), shortFormat);
+        }
+    }
+
+    @Test
+    public void testFormatStandardPatternAndZoneDate() {
+        Temporal time = LocalDate.of(2015, 12, 31);
+        for (String zone : new String[] { "America/New_York", "Asia/Tokyo" }) {
+            assertEquals("12/31/15", temporals.format(time, "SHORT", zone));
+            assertEquals("Dec 31, 2015", temporals.format(time, "MEDIUM", zone));
+            assertEquals("December 31, 2015", temporals.format(time, "LONG", zone));
+            assertEquals("Thursday, December 31, 2015", temporals.format(time, "FULL", zone));
+        }
+    }
+
+    @Test
+    public void testFormatStandardPatternAndZoneTime() {
+        Temporal time = LocalTime.of(23, 59);
+        assertEqualsNormalized("6:59 PM", temporals.format(time, "SHORT", "-05:00"));
+        assertEqualsNormalized("6:59:00 PM", temporals.format(time, "MEDIUM", "-05:00"));
+        assertEqualsNormalized("6:59:00 PM -05:00", temporals.format(time, "LONG", "-05:00"));
+        assertEqualsNormalized("6:59:00 PM -05:00", temporals.format(time, "FULL", "-05:00"));
     }
 
     @Test

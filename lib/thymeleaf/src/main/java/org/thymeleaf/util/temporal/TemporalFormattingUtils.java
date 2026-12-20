@@ -202,12 +202,13 @@ public final class TemporalFormattingUtils {
         }
         if (formatStyle != null) {
             if (LocalDate.class.isAssignableFrom(targetClass)) {
+                // Zone is not applied: there is no time to be converted, and it could change the date
                 return DateTimeFormatter.ofLocalizedDate(formatStyle).withLocale(locale);
             }
             if (LocalTime.class.isAssignableFrom(targetClass)) {
-                return DateTimeFormatter.ofLocalizedTime(formatStyle).withLocale(locale);
+                return DateTimeFormatter.ofLocalizedTime(formatStyle).withLocale(locale).withZone(zoneId);
             }
-            return DateTimeFormatter.ofLocalizedDateTime(formatStyle).withLocale(locale);
+            return DateTimeFormatter.ofLocalizedDateTime(formatStyle).withLocale(locale).withZone(zoneId);
         }
         return DateTimeFormatter.ofPattern(pattern, locale).withZone(zoneId);
     }
