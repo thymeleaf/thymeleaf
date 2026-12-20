@@ -80,69 +80,94 @@ final class OGNLShortcutExpression {
         final ICache<ExpressionCacheKey, Object> expressionCache = (cacheManager == null? null : cacheManager.getExpressionCache());
 
         Object target = root;
-        for (final String propertyName : this.expressionLevels) {
+        for (int i = 0; i < this.expressionLevels.length; i++) {
+
+            final String propertyName = this.expressionLevels[i];
 
             // If target is null, we will mimic what OGNL does in these cases...
             if (target == null) {
                 throw new OgnlException("source is null for getProperty(null, \"" + propertyName + "\")");
             }
 
-            // For the best integration possible, we will ask OGNL which property accessor it would use for
-            // this target object, and then depending on the result apply our equivalent or just default to
-            // OGNL evaluation if it is a custom property accessor we do not implement.
-            final Class<?> targetClass = OgnlRuntime.getTargetClass(target);
-            final PropertyAccessor ognlPropertyAccessor = OgnlRuntime.getPropertyAccessor(targetClass);
-
-            // Depending on the returned OGNL property accessor, we will try to apply ours
-            if (target instanceof Class<?>) {
-
-                // Because of the way OGNL works, the "OgnlRuntime.getTargetClass(...)" of a Class object is the class
-                // object itself, so the properties of Class objects would be looked up (and cached) as properties of
-                // the class they represent. Better let OGNL take care of these.
-                throw new OGNLShortcutExpressionNotApplicableException();
-
-            } else if (OGNLContextPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
-
-                target = getContextProperty(propertyName, target);
-
-            } else if (ObjectPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
-
-                target = getObjectProperty(expressionCache, propertyName, target);
-
-            } else if (MapPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
-
-                target = getMapProperty(propertyName, (Map<?, ?>) target);
-
-            } else if (ListPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
-
-                target = getListProperty(expressionCache, propertyName, (List<?>) target);
-
-            } else if (SetPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
-
-                target = getSetProperty(expressionCache, propertyName, (Set<?>) target);
-
-            } else if (IteratorPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
-
-                target = getIteratorProperty(expressionCache, propertyName, (Iterator<?>) target);
-
-            } else if (EnumerationPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
-
-                target = getEnumerationProperty(expressionCache, propertyName, (Enumeration<?>) target);
-
-            } else if (ArrayPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
-
-                target = getArrayProperty(expressionCache, propertyName, target);
-
-            } else {
-                // OGNL would like to apply a different property accessor (probably a custom one we do not know). In
-                // these cases, we must signal the problem with this exception and let the expression evaluator
-                // default to normal OGNL evaluation.
-                throw new OGNLShortcutExpressionNotApplicableException();
+            try {
+                target = getProperty(expressionCache, propertyName, target);
+            } catch (final OGNLShortcutExpressionNotApplicableException e) {
+                // Levels already evaluated should not be evaluated again
+                throw new OGNLShortcutExpressionNotApplicableException(target, computeRemainingExpression(i));
             }
 
         }
 
         return target;
+
+    }
+
+
+    private String computeRemainingExpression(final int level) {
+        final StringBuilder strBuilder = new StringBuilder(this.expressionLevels[level]);
+        for (int i = level + 1; i < this.expressionLevels.length; i++) {
+            strBuilder.append('.').append(this.expressionLevels[i]);
+        }
+        return strBuilder.toString();
+    }
+
+
+    private static Object getProperty(
+            final ICache<ExpressionCacheKey,Object> expressionCache, final String propertyName, final Object target)
+            throws OgnlException {
+
+        // For the best integration possible, we will ask OGNL which property accessor it would use for
+        // this target object, and then depending on the result apply our equivalent or just default to
+        // OGNL evaluation if it is a custom property accessor we do not implement.
+        final Class<?> targetClass = OgnlRuntime.getTargetClass(target);
+        final PropertyAccessor ognlPropertyAccessor = OgnlRuntime.getPropertyAccessor(targetClass);
+
+        // Depending on the returned OGNL property accessor, we will try to apply ours
+        if (target instanceof Class<?>) {
+
+            // Because of the way OGNL works, the "OgnlRuntime.getTargetClass(...)" of a Class object is the class
+            // object itself, so the properties of Class objects would be looked up (and cached) as properties of
+            // the class they represent. Better let OGNL take care of these.
+            throw new OGNLShortcutExpressionNotApplicableException();
+
+        } else if (OGNLContextPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
+
+            return getContextProperty(propertyName, target);
+
+        } else if (ObjectPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
+
+            return getObjectProperty(expressionCache, propertyName, target);
+
+        } else if (MapPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
+
+            return getMapProperty(propertyName, (Map<?, ?>) target);
+
+        } else if (ListPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
+
+            return getListProperty(expressionCache, propertyName, (List<?>) target);
+
+        } else if (SetPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
+
+            return getSetProperty(expressionCache, propertyName, (Set<?>) target);
+
+        } else if (IteratorPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
+
+            return getIteratorProperty(expressionCache, propertyName, (Iterator<?>) target);
+
+        } else if (EnumerationPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
+
+            return getEnumerationProperty(expressionCache, propertyName, (Enumeration<?>) target);
+
+        } else if (ArrayPropertyAccessor.class.equals(ognlPropertyAccessor.getClass())) {
+
+            return getArrayProperty(expressionCache, propertyName, target);
+
+        } else {
+            // OGNL would like to apply a different property accessor (probably a custom one we do not know). In
+            // these cases, we must signal the problem with this exception and let the expression evaluator
+            // default to normal OGNL evaluation.
+            throw new OGNLShortcutExpressionNotApplicableException();
+        }
 
     }
 
@@ -161,7 +186,8 @@ final class OGNLShortcutExpression {
 
 
     private static Object getObjectProperty(
-            final ICache<ExpressionCacheKey,Object> expressionCache, final String propertyName, final Object target) {
+            final ICache<ExpressionCacheKey,Object> expressionCache, final String propertyName, final Object target)
+            throws OgnlException {
 
         final Class<?> currClass = OgnlRuntime.getTargetClass(target);
         final ExpressionCacheKey cacheKey = computeMethodCacheKey(currClass, propertyName);
@@ -213,8 +239,8 @@ final class OGNLShortcutExpression {
             // Oops! we better let OGNL take care of this its own way...
             throw new OGNLShortcutExpressionNotApplicableException();
         } catch (final InvocationTargetException e) {
-            // Oops! we better let OGNL take care of this its own way...
-            throw new OGNLShortcutExpressionNotApplicableException();
+            // The getter was called but failed, so it should not be called again. This is what OGNL does in these cases
+            throw new OgnlException(propertyName, e.getTargetException());
         }
 
     }
@@ -255,7 +281,8 @@ final class OGNLShortcutExpression {
 
 
     public static Object getListProperty(
-            final ICache<ExpressionCacheKey,Object> expressionCache, final String propertyName, final List<?> list) {
+            final ICache<ExpressionCacheKey,Object> expressionCache, final String propertyName, final List<?> list)
+            throws OgnlException {
 
         /*
          * This method will try to mimic the behaviour of the ognl.ListPropertyAccessor class, with the exception
@@ -285,7 +312,8 @@ final class OGNLShortcutExpression {
 
 
     public static Object getArrayProperty(
-            final ICache<ExpressionCacheKey,Object> expressionCache, final String propertyName, final Object array) {
+            final ICache<ExpressionCacheKey,Object> expressionCache, final String propertyName, final Object array)
+            throws OgnlException {
 
         /*
          * This method will try to mimic the behaviour of the ognl.ArrayPropertyAccessor class, with the exception
@@ -309,7 +337,8 @@ final class OGNLShortcutExpression {
 
 
     public static Object getEnumerationProperty(
-            final ICache<ExpressionCacheKey,Object> expressionCache, final String propertyName, final Enumeration enumeration) {
+            final ICache<ExpressionCacheKey,Object> expressionCache, final String propertyName, final Enumeration enumeration)
+            throws OgnlException {
 
         /*
          * This method will try to mimic the behaviour of the ognl.EnumerationPropertyAccessor class, with the exception
@@ -332,7 +361,8 @@ final class OGNLShortcutExpression {
 
 
     public static Object getIteratorProperty(
-            final ICache<ExpressionCacheKey,Object> expressionCache, final String propertyName, final Iterator<?> iterator) {
+            final ICache<ExpressionCacheKey,Object> expressionCache, final String propertyName, final Iterator<?> iterator)
+            throws OgnlException {
 
         /*
          * This method will try to mimic the behaviour of the ognl.IteratorPropertyAccessor class, with the exception
@@ -355,7 +385,8 @@ final class OGNLShortcutExpression {
 
 
     public static Object getSetProperty(
-            final ICache<ExpressionCacheKey,Object> expressionCache, final String propertyName, final Set<?> set) {
+            final ICache<ExpressionCacheKey,Object> expressionCache, final String propertyName, final Set<?> set)
+            throws OgnlException {
 
         /*
          * This method will try to mimic the behaviour of the ognl.IteratorPropertyAccessor class, with the exception
@@ -459,11 +490,31 @@ final class OGNLShortcutExpression {
      * Most common reason for this is the existence of a custom property accessor registered in OGNL for accessing
      * the properties of one of the objects involved in the expression, which behaviour (the custom property accessor's)
      * cannot be replicated by OGNLShortcutExpressions.
+     *
+     * When thrown by OGNLShortcutExpression#evaluate(...), it contains the part of the expression that has not been
+     * evaluated yet and the object it should be evaluated on.
      */
     static class OGNLShortcutExpressionNotApplicableException extends RuntimeException {
 
+        private final transient Object target;
+        private final String remainingExpression;
+
         OGNLShortcutExpressionNotApplicableException() {
+            this(null, null);
+        }
+
+        OGNLShortcutExpressionNotApplicableException(final Object target, final String remainingExpression) {
             super();
+            this.target = target;
+            this.remainingExpression = remainingExpression;
+        }
+
+        Object getTarget() {
+            return this.target;
+        }
+
+        String getRemainingExpression() {
+            return this.remainingExpression;
         }
 
     }

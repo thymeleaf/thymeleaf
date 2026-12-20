@@ -200,18 +200,21 @@ public final class OGNLVariableExpressionEvaluator
                     (useSelectionAsRoot && templateContext != null && templateContext.hasSelectionTarget()? templateContext.getSelectionTarget() : templateContext);
 
             // Execute the expression!
-            final Object result;
+            Object result;
             try {
                 result = executeExpression(
                         configuration, parsedExpression.expression, contextVariablesMap, evaluationRoot,
                         expContext.getRestrictVariableAccess());
             } catch (final OGNLShortcutExpression.OGNLShortcutExpressionNotApplicableException notApplicable) {
                 // We tried to apply shortcuts, but it is not possible for this expression even if it parsed OK,
-                // so we need to empty the cache and try again disabling shortcuts. Once processed for the first time,
-                // an OGNL (non-shortcut) parsed expression will already be cached and this exception will not be
-                // thrown again
+                // so we need to replace it in the cache with the same expression parsed by OGNL (non-shortcut), so that
+                // this exception is not thrown again. And then let OGNL evaluate only the levels not evaluated yet. Note
+                // the expression for these remaining levels is not cached.
                 invalidateComputedOGNLExpression(configuration, expression, exp);
-                return evaluate(context, expression, expContext, false);
+                obtainComputedOGNLExpression(configuration, expression, exp, expContext, false);
+                result = executeOGNLExpression(
+                        ognl.Ognl.parseExpression(notApplicable.getRemainingExpression()), contextVariablesMap,
+                        evaluationRoot, notApplicable.getTarget(), expContext.getRestrictVariableAccess());
             }
 
             if (!expContext.getPerformTypeConversion()) {
@@ -364,12 +367,22 @@ public final class OGNLVariableExpressionEvaluator
             return ((OGNLShortcutExpression) parsedExpression).evaluate(configuration, root);
         }
 
+        return executeOGNLExpression(parsedExpression, context, root, root, restrictVariableAccess);
+
+    }
+
+
+    private static Object executeOGNLExpression(
+            final Object parsedExpression, final Map<String,Object> context,
+            final Object root, final Object target, final boolean restrictVariableAccess)
+            throws Exception {
+
         // The context variables map must not be copied into the OgnlContext (see ThymeleafOGNLContext)
         final OgnlContext ognlContext =
                 new ThymeleafOGNLContext(MEMBER_ACCESS, CLASS_RESOLVER, context, restrictVariableAccess);
         // OGNL 3.4.9 to 3.4.12 ignore the root passed to Ognl.getValue(...) if the context does not define one
         ognlContext.setRoot(root);
-        return ognl.Ognl.getValue(parsedExpression, ognlContext, root);
+        return ognl.Ognl.getValue(parsedExpression, ognlContext, target);
 
     }
 
