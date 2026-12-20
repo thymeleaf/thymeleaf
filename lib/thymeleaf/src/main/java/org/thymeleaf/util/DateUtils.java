@@ -39,6 +39,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class DateUtils {
     
     
+    private static final int MAX_CACHED_DATE_FORMATS = 1000;
     private static final Map<DateFormatKey,DateFormat> dateFormats = new ConcurrentHashMap<DateFormatKey, DateFormat>(4, 0.9f, 2);
 
     /*
@@ -520,7 +521,14 @@ public final class DateUtils {
             if (key.timeZone != null) {
                 dateFormat.setTimeZone(key.timeZone);
             }
-            dateFormats.put(key, dateFormat);
+            // Entries are only added or removed while holding this lock, but they are read without it
+            synchronized (dateFormats) {
+                if (dateFormats.size() >= MAX_CACHED_DATE_FORMATS) {
+                    // Formats still in use will just be cached again
+                    dateFormats.clear();
+                }
+                dateFormats.put(key, dateFormat);
+            }
         }
         
         if (target instanceof Calendar) {

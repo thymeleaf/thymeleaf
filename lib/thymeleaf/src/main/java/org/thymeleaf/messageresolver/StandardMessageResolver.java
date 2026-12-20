@@ -154,6 +154,8 @@ import org.thymeleaf.util.Validate;
  */
 public class StandardMessageResolver extends AbstractMessageResolver {
 
+    private static final int MAX_CACHED_LOCALES = 100; // Per template or origin
+
     private final ConcurrentHashMap<String,TemplateMessages[]> messagesByLocaleByTemplate =
             new ConcurrentHashMap<String,TemplateMessages[]>(20, 0.9f, 2);
     private final ReferenceQueue<TemplateData> collectedTemplateDatas = new ReferenceQueue<TemplateData>();
@@ -302,7 +304,7 @@ public class StandardMessageResolver extends AbstractMessageResolver {
                 // We will ONLY cache messages for cacheable templates. This should adequately control cache growth
                 if (templateCacheable) {
 
-                    // Messages are kept for as long as this same TemplateData is in use: a template that is parsed
+                    // Messages are kept only while this same TemplateData is in use: a template that is parsed
                     // again (e.g. after a cache TTL expires or the template cache is cleared) gets a new TemplateData
                     final ConcurrentHashMap<Locale, Map<String, String>> messagesByLocaleForTemplate =
                             getMessagesByLocaleForTemplateData(templateData);
@@ -313,9 +315,8 @@ public class StandardMessageResolver extends AbstractMessageResolver {
                         if (messagesForLocaleForTemplate == null) {
                             messagesForLocaleForTemplate = Collections.emptyMap();
                         }
-                        messagesByLocaleForTemplate.putIfAbsent(locale, messagesForLocaleForTemplate);
-                        // We retrieve it again in order to be sure its the stored map (because of the 'putIfAbsent')
-                        messagesForLocaleForTemplate = messagesByLocaleForTemplate.get(locale);
+                        messagesForLocaleForTemplate =
+                                cacheMessages(messagesByLocaleForTemplate, locale, messagesForLocaleForTemplate);
                     }
 
                 } else {
@@ -357,9 +358,8 @@ public class StandardMessageResolver extends AbstractMessageResolver {
                 if (messagesForLocaleForOrigin == null) {
                     messagesForLocaleForOrigin = Collections.emptyMap();
                 }
-                messagesByLocaleForOrigin.putIfAbsent(locale, messagesForLocaleForOrigin);
-                // We retrieve it again in order to be sure its the stored map (because of the 'putIfAbsent')
-                messagesForLocaleForOrigin = messagesByLocaleForOrigin.get(locale);
+                messagesForLocaleForOrigin =
+                        cacheMessages(messagesByLocaleForOrigin, locale, messagesForLocaleForOrigin);
             }
 
             // Once the messages map has been retrieved, just use it
@@ -441,6 +441,49 @@ public class StandardMessageResolver extends AbstractMessageResolver {
 
         }
 
+    }
+
+
+    private static Map<String,String> cacheMessages(
+            final ConcurrentHashMap<Locale, Map<String, String>> messagesByLocale,
+            final Locale locale, final Map<String,String> messages) {
+
+        // Entries are only added or removed while holding this lock, but they are read without it
+        synchronized (messagesByLocale) {
+
+            final Map<String,String> previousMessages = messagesByLocale.get(locale);
+            if (previousMessages != null) {
+                // Added by another thread since we looked for it
+                return previousMessages;
+            }
+
+            if (messagesByLocale.size() >= MAX_CACHED_LOCALES) {
+                // Locales still in use will just be cached again
+                messagesByLocale.clear();
+            }
+
+            final Map<String,String> messagesToCache = findEqualMessages(messagesByLocale, messages);
+            messagesByLocale.put(locale, messagesToCache);
+            return messagesToCache;
+
+        }
+
+    }
+
+
+    private static Map<String,String> findEqualMessages(
+            final ConcurrentHashMap<Locale, Map<String, String>> messagesByLocale, final Map<String,String> messages) {
+        // Locales without specific messages files get the same messages, so only one copy of these is kept. Maps of
+        // other types might be created by subclasses and be modified afterwards, so they are never shared
+        if (messages instanceof StandardMessageResolutionUtils.ImmutableMessages) {
+            for (final Map<String,String> cachedMessages : messagesByLocale.values()) {
+                if (cachedMessages instanceof StandardMessageResolutionUtils.ImmutableMessages
+                        && cachedMessages.equals(messages)) {
+                    return cachedMessages;
+                }
+            }
+        }
+        return messages;
     }
 
 

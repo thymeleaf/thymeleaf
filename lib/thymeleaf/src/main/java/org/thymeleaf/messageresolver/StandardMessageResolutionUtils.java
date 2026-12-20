@@ -24,6 +24,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.text.MessageFormat;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 
 import org.thymeleaf.exceptions.TemplateInputException;
 import org.thymeleaf.exceptions.TemplateProcessingException;
@@ -103,7 +105,7 @@ final class StandardMessageResolutionUtils {
             return EMPTY_MESSAGES;
         }
 
-        return Collections.unmodifiableMap(combinedMessages);
+        return new ImmutableMessages(combinedMessages);
 
     }
 
@@ -131,7 +133,7 @@ final class StandardMessageResolutionUtils {
 
         }
 
-        return Collections.unmodifiableMap(combinedMessages);
+        return new ImmutableMessages(combinedMessages);
 
     }
 
@@ -185,7 +187,7 @@ final class StandardMessageResolutionUtils {
             return EMPTY_MESSAGES;
         }
 
-        return Collections.unmodifiableMap(combinedMessages);
+        return new ImmutableMessages(combinedMessages);
 
     }
 
@@ -278,6 +280,34 @@ final class StandardMessageResolutionUtils {
 
     private StandardMessageResolutionUtils() {
         super();
+    }
+
+
+    static final class ImmutableMessages extends AbstractMap<String,String> {
+
+        private final Map<String,String> messages;
+
+        private ImmutableMessages(final Map<String,String> messages) {
+            super();
+            // The specified map must not be modified after this
+            this.messages = Collections.unmodifiableMap(messages);
+        }
+
+        @Override
+        public String get(final Object key) {
+            return this.messages.get(key);
+        }
+
+        @Override
+        public boolean containsKey(final Object key) {
+            return this.messages.containsKey(key);
+        }
+
+        @Override
+        public Set<Map.Entry<String,String>> entrySet() {
+            return this.messages.entrySet();
+        }
+
     }
 
 }
