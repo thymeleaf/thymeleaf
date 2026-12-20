@@ -442,13 +442,29 @@ public final class ExpressionUtils {
     private static final Map<Class<?>,Set<String>> BLOCKED_MEMBER_CALLS_BY_TYPE;
     private static final Set<Class<?>> BLOCKED_RETURN_TYPES;
     private static final int MAX_CACHED_MEMBER_RESULTS_PER_TYPE = 256;
-    private static final ClassValue<MemberCallRules> MEMBER_CALL_RULES =
-            new ClassValue<MemberCallRules>() {
+    // The values computed here are kept by the classes they belong to, which can outlive the class loader of this class
+    // (e.g. JDK classes). So they must only contain JDK types, or they would keep that class loader from being collected
+    private static final ClassValue<Map<String,Set<String>>> MEMBER_CALL_RULES =
+            new ClassValue<Map<String,Set<String>>>() {
                 @Override
-                protected MemberCallRules computeValue(final Class<?> type) {
-                    return new MemberCallRules(type);
+                protected Map<String,Set<String>> computeValue(final Class<?> type) {
+                    return computeMemberCallRules(type);
                 }
             };
+    // Results are cached per member name, up to a limit (member names come from template code)
+    private static final ClassValue<ConcurrentHashMap<String,Boolean>> MEMBER_CALL_RESULTS =
+            new ClassValue<ConcurrentHashMap<String,Boolean>>() {
+                @Override
+                protected ConcurrentHashMap<String,Boolean> computeValue(final Class<?> type) {
+                    return new ConcurrentHashMap<>();
+                }
+            };
+
+    // Keys of the member call rules of a type. Except for the first one, they are only present if the rule applies
+    private static final String RULE_BLOCKED = "blocked";
+    private static final String RULE_ALLOWED_ONLY = "allowedOnly";
+    private static final String RULE_BOOT_INTERNAL = "bootInternal";
+    private static final String RULE_SERVER_TYPE = "serverType";
 
     static {
         final Set<String> jacksonMapperMethods =
@@ -715,16 +731,25 @@ public final class ExpressionUtils {
 
     static boolean isMemberForbiddenForInstanceOfType(final Class<?> type, final String memberName) {
         Validate.notNull(type, "Type cannot be null");
-        return MEMBER_CALL_RULES.get(type).isMemberForbidden(memberName);
+        final ConcurrentHashMap<String,Boolean> results = MEMBER_CALL_RESULTS.get(type);
+        final Boolean cached = results.get(memberName);
+        if (cached != null) {
+            return cached.booleanValue();
+        }
+        final boolean result = computeMemberForbiddenForInstanceOfType(type, MEMBER_CALL_RULES.get(type), memberName);
+        if (results.size() < MAX_CACHED_MEMBER_RESULTS_PER_TYPE) {
+            results.put(memberName, Boolean.valueOf(result));
+        }
+        return result;
     }
 
 
     private static boolean computeMemberForbiddenForInstanceOfType(
-            final Class<?> type, final MemberCallRules rules, final String memberName) {
+            final Class<?> type, final Map<String,Set<String>> rules, final String memberName) {
 
         final String typeName = type.getName();
 
-        if (rules.isForbidden(memberName)) {
+        if (isMemberForbiddenByRules(type, rules, memberName)) {
             return true;
         }
 
@@ -1036,115 +1061,95 @@ public final class ExpressionUtils {
     }
 
 
-    private static final class MemberCallRules {
+    private static Map<String,Set<String>> computeMemberCallRules(final Class<?> type) {
 
-        private final Set<String> allowedOnly;
-        private final Set<String> blocked;
-        private final boolean serverType;
-        private final boolean bootInternal;
-        private final Set<String> servletApiMethods;
-        private final Class<?> type;
-        // Results are cached per member name, up to a limit (member names come from template code)
-        private final ConcurrentHashMap<String,Boolean> results = new ConcurrentHashMap<>();
+        final Map<String,Set<String>> rules = new HashMap<>();
 
-        MemberCallRules(final Class<?> type) {
-
-            super();
-            this.type = type;
-
-            Set<String> allowedOnly = null;
-            for (final Map.Entry<Class<?>,Set<String>> entry : ALLOWED_MEMBER_CALLS_BY_TYPE.entrySet()) {
-                if (entry.getKey().isAssignableFrom(type)) {
-                    if (allowedOnly == null) {
-                        allowedOnly = new HashSet<>(entry.getValue());
-                    } else {
-                        allowedOnly.retainAll(entry.getValue());
-                    }
+        Set<String> allowedOnly = null;
+        for (final Map.Entry<Class<?>,Set<String>> entry : ALLOWED_MEMBER_CALLS_BY_TYPE.entrySet()) {
+            if (entry.getKey().isAssignableFrom(type)) {
+                if (allowedOnly == null) {
+                    allowedOnly = new HashSet<>(entry.getValue());
+                } else {
+                    allowedOnly.retainAll(entry.getValue());
                 }
             }
-            this.allowedOnly = allowedOnly;
+        }
+        if (allowedOnly != null) {
+            rules.put(RULE_ALLOWED_ONLY, allowedOnly);
+        }
 
-            final Set<String> blocked = new HashSet<>();
-            for (final Map.Entry<Class<?>,Set<String>> entry : BLOCKED_MEMBER_CALLS_BY_TYPE.entrySet()) {
-                if (entry.getKey().isAssignableFrom(type)) {
-                    blocked.addAll(entry.getValue());
-                }
+        final Set<String> blocked = new HashSet<>();
+        for (final Map.Entry<Class<?>,Set<String>> entry : BLOCKED_MEMBER_CALLS_BY_TYPE.entrySet()) {
+            if (entry.getKey().isAssignableFrom(type)) {
+                blocked.addAll(entry.getValue());
             }
-            for (final Method method : type.getMethods()) {
-                Type returnType;
-                try {
-                    returnType = method.getGenericReturnType();
-                } catch (final RuntimeException | LinkageError e) {
-                    returnType = method.getReturnType();
-                }
-                if (referencesBlockedReturnType(returnType, 0) || referencesBlockedReturnType(method.getReturnType(), 0)) {
-                    blocked.add(method.getName());
-                }
+        }
+        for (final Method method : type.getMethods()) {
+            Type returnType;
+            try {
+                returnType = method.getGenericReturnType();
+            } catch (final RuntimeException | LinkageError e) {
+                returnType = method.getReturnType();
             }
-            for (final Field field : type.getFields()) {
-                Type fieldType;
-                try {
-                    fieldType = field.getGenericType();
-                } catch (final RuntimeException | LinkageError e) {
-                    fieldType = field.getType();
-                }
-                if (referencesBlockedReturnType(fieldType, 0) || referencesBlockedReturnType(field.getType(), 0)) {
-                    blocked.add(field.getName());
-                }
+            if (referencesBlockedReturnType(returnType, 0) || referencesBlockedReturnType(method.getReturnType(), 0)) {
+                blocked.add(method.getName());
             }
-            this.blocked = blocked;
+        }
+        for (final Field field : type.getFields()) {
+            Type fieldType;
+            try {
+                fieldType = field.getGenericType();
+            } catch (final RuntimeException | LinkageError e) {
+                fieldType = field.getType();
+            }
+            if (referencesBlockedReturnType(fieldType, 0) || referencesBlockedReturnType(field.getType(), 0)) {
+                blocked.add(field.getName());
+            }
+        }
+        rules.put(RULE_BLOCKED, blocked);
 
-            boolean bootInternal = false;
-            for (Class<?> c = type; c != null && !bootInternal; c = c.getSuperclass()) {
-                bootInternal = isBootInternalType(c);
+        for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+            if (isBootInternalType(c)) {
+                rules.put(RULE_BOOT_INTERNAL, Collections.emptySet());
+                break;
             }
-            this.bootInternal = bootInternal;
+        }
 
-            final Set<Class<?>> supertypes = allSupertypes(type);
-            this.serverType =
-                    supertypes.stream().anyMatch(t -> SERVER_PACKAGE_NAME_PREFIXES.stream().anyMatch(t.getName()::startsWith));
+        final Set<Class<?>> supertypes = allSupertypes(type);
+        if (supertypes.stream().anyMatch(t -> SERVER_PACKAGE_NAME_PREFIXES.stream().anyMatch(t.getName()::startsWith))) {
             final Set<String> servletApiMethods = new HashSet<>();
-            if (this.serverType) {
-                for (final Class<?> supertype : supertypes) {
-                    if (supertype.isInterface()
-                            && (supertype.getName().startsWith("jakarta.servlet.") || supertype.getName().startsWith("javax.servlet."))) {
-                        for (final Method method : supertype.getDeclaredMethods()) {
-                            servletApiMethods.add(method.getName());
-                        }
+            for (final Class<?> supertype : supertypes) {
+                if (supertype.isInterface()
+                        && (supertype.getName().startsWith("jakarta.servlet.") || supertype.getName().startsWith("javax.servlet."))) {
+                    for (final Method method : supertype.getDeclaredMethods()) {
+                        servletApiMethods.add(method.getName());
                     }
                 }
             }
-            this.servletApiMethods = servletApiMethods;
-
+            rules.put(RULE_SERVER_TYPE, servletApiMethods);
         }
 
-        boolean isMemberForbidden(final String memberName) {
-            final Boolean cached = this.results.get(memberName);
-            if (cached != null) {
-                return cached.booleanValue();
-            }
-            final boolean result = computeMemberForbiddenForInstanceOfType(this.type, this, memberName);
-            if (this.results.size() < MAX_CACHED_MEMBER_RESULTS_PER_TYPE) {
-                this.results.put(memberName, Boolean.valueOf(result));
-            }
-            return result;
-        }
+        return Collections.unmodifiableMap(rules);
 
-        boolean isForbidden(final String memberName) {
-            if (this.blocked.contains(memberName)) {
-                return true;
-            }
-            if (this.bootInternal && !isDeclaredInAllowedSuper(this.type, memberName)) {
-                return true;
-            }
-            if (this.allowedOnly != null && !this.allowedOnly.contains(memberName)
-                    && !isDeclaredInAllowedSuper(this.type, memberName)) {
-                return true;
-            }
-            return this.serverType && !this.servletApiMethods.contains(memberName)
-                    && !isDeclaredInAllowedSuper(this.type, memberName);
-        }
+    }
 
+
+    private static boolean isMemberForbiddenByRules(
+            final Class<?> type, final Map<String,Set<String>> rules, final String memberName) {
+        if (rules.get(RULE_BLOCKED).contains(memberName)) {
+            return true;
+        }
+        if (rules.containsKey(RULE_BOOT_INTERNAL) && !isDeclaredInAllowedSuper(type, memberName)) {
+            return true;
+        }
+        final Set<String> allowedOnly = rules.get(RULE_ALLOWED_ONLY);
+        if (allowedOnly != null && !allowedOnly.contains(memberName) && !isDeclaredInAllowedSuper(type, memberName)) {
+            return true;
+        }
+        final Set<String> servletApiMethods = rules.get(RULE_SERVER_TYPE);
+        return servletApiMethods != null && !servletApiMethods.contains(memberName)
+                && !isDeclaredInAllowedSuper(type, memberName);
     }
 
 
