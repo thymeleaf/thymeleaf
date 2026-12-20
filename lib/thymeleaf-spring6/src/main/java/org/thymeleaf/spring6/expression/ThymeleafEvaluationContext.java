@@ -647,26 +647,7 @@ public final class ThymeleafEvaluationContext
             }
 
             if (canRead) {
-                // We need to perform the check on the getter equivalent to the member being called
-                final String methodEquiv =
-                        ("empty".equals(name) || "blank".equals(name)) ?
-                            "is" + Character.toUpperCase(name.charAt(0)) + name.substring(1) :
-                            "get" + Character.toUpperCase(name.charAt(0)) + name.substring(1);
-
-                if (isMemberForbidden(targetObject, methodEquiv)
-                        || (isMemberForbidden(targetObject, name) && isPublicFieldOrMethod(targetObject, name))) {
-                    throw new EvaluationException(
-                            String.format(
-                                    "Accessing member '%s' is forbidden for type '%s' in this expression context.",
-                                    name, targetObject.getClass()));
-                }
-                if ((ExpressionUtils.isMemberForbiddenInRestrictedMode(targetObject, methodEquiv)
-                        || ExpressionUtils.isMemberForbiddenInRestrictedMode(targetObject, name)) && isRestricted(context)) {
-                    throw new EvaluationException(
-                            String.format(
-                                    "Accessing member '%s' is forbidden for type '%s' in this context.",
-                                    name, targetObject.getClass()));
-                }
+                checkReadAllowed(context, targetObject, name);
             }
 
             return canRead;
@@ -675,6 +656,7 @@ public final class ThymeleafEvaluationContext
 
         @Override
         public TypedValue read(final EvaluationContext context, final Object target, final String name) throws AccessException {
+            checkReadAllowed(context, target, name);
             return ReadOnlyValues.of(target, name, super.read(context, target, name));
         }
 
@@ -685,6 +667,29 @@ public final class ThymeleafEvaluationContext
                 return new ReadOnlyValuePropertyAccessor(accessor);
             }
             return accessor;
+        }
+
+        private void checkReadAllowed(final EvaluationContext context, final Object targetObject, final String name) {
+            // We need to perform the check on the getter equivalent to the member being called
+            final String methodEquiv =
+                    ("empty".equals(name) || "blank".equals(name)) ?
+                        "is" + Character.toUpperCase(name.charAt(0)) + name.substring(1) :
+                        "get" + Character.toUpperCase(name.charAt(0)) + name.substring(1);
+
+            if (isMemberForbidden(targetObject, methodEquiv)
+                    || (isMemberForbidden(targetObject, name) && isPublicFieldOrMethod(targetObject, name))) {
+                throw new EvaluationException(
+                        String.format(
+                                "Accessing member '%s' is forbidden for type '%s' in this expression context.",
+                                name, targetObject.getClass()));
+            }
+            if ((ExpressionUtils.isMemberForbiddenInRestrictedMode(targetObject, methodEquiv)
+                    || ExpressionUtils.isMemberForbiddenInRestrictedMode(targetObject, name)) && isRestricted(context)) {
+                throw new EvaluationException(
+                        String.format(
+                                "Accessing member '%s' is forbidden for type '%s' in this context.",
+                                name, targetObject.getClass()));
+            }
         }
 
         // Properties can also be read from public fields and from methods with the name of the property, which
