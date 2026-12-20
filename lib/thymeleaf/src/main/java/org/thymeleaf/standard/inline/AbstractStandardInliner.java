@@ -472,6 +472,12 @@ public abstract class AbstractStandardInliner implements IInliner {
         boolean inQuotes = false;
         boolean inApos = false;
 
+        // Quotes do not delimit literals in the text of a literal substitution (|...|), so a structure can also end
+        // where it would if these were ignored
+        boolean inSubstitution = false;
+        char literalDelimiter = 0x0;
+        int expLevel = 0;
+
         char c;
 
         int colIndex = offset;
@@ -487,15 +493,35 @@ public abstract class AbstractStandardInliner implements IInliner {
                 colIndex = i;
                 locator[1] = 0;
                 locator[0]++;
-            } else if (c == '"' && !inApos && !isEscaped(text, offset, i, unescapesBackslashes)) {
-                inQuotes = !inQuotes;
-            } else if (c == '\'' && !inQuotes && !isEscaped(text, offset, i, unescapesBackslashes)) {
-                inApos = !inApos;
-            } else if (c == innerClosingChar && !inQuotes && !inApos && n > 0) {
-                c = text.charAt(i + 1);
-                if (c == ']') {
+            } else if (c == '"' || c == '\'') {
+                if (!isEscaped(text, offset, i, unescapesBackslashes)) {
+                    if (c == '"' && !inApos) {
+                        inQuotes = !inQuotes;
+                    } else if (c == '\'' && !inQuotes) {
+                        inApos = !inApos;
+                    }
+                    if (!inSubstitution) {
+                        if (literalDelimiter == 0x0) {
+                            literalDelimiter = c;
+                        } else if (literalDelimiter == c) {
+                            literalDelimiter = 0x0;
+                        }
+                    }
+                }
+            } else if (c == innerClosingChar) {
+                if (n > 0 && text.charAt(i + 1) == ']'
+                        && ((!inQuotes && !inApos)
+                                || (literalDelimiter == 0x0 && !inSubstitution && expLevel == 0))) {
                     locator[1] += (i - colIndex);
                     return i;
+                }
+            } else if (literalDelimiter == 0x0) {
+                if (c == '|' && expLevel == 0) {
+                    inSubstitution = !inSubstitution;
+                } else if (c == '{' && (expLevel > 0 || !inSubstitution || isExpressionStart(text, offset, i))) {
+                    expLevel++;
+                } else if (c == '}' && expLevel > 0) {
+                    expLevel--;
                 }
             }
 
@@ -506,6 +532,15 @@ public abstract class AbstractStandardInliner implements IInliner {
         locator[1] += (maxi - colIndex);
         return -1;
 
+    }
+
+
+    private static boolean isExpressionStart(final CharSequence text, final int offset, final int i) {
+        if (i == offset) {
+            return false;
+        }
+        final char c = text.charAt(i - 1);
+        return (c == '$' || c == '*' || c == '#' || c == '@');
     }
 
 
