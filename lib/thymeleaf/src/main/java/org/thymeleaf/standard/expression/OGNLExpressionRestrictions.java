@@ -69,7 +69,11 @@ import ognl.ASTXor;
 import ognl.Node;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.thymeleaf.IEngineConfiguration;
 import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.cache.ExpressionCacheKey;
+import org.thymeleaf.cache.ICache;
+import org.thymeleaf.cache.ICacheManager;
 
 
 /**
@@ -89,6 +93,8 @@ final class OGNLExpressionRestrictions {
     private static final Logger logger = LoggerFactory.getLogger(OGNLExpressionRestrictions.class);
 
     private static final String PARAM_NAME = "param";
+
+    private static final String EXPRESSION_CACHE_TYPE_OGNL_STRING_LITERALS = "ognlsl";
 
     // Limits on the structure of the checked expressions (outside string literals, which are only located
     // approximately for this), so that parsing them cannot exhaust the thread stack
@@ -117,6 +123,35 @@ final class OGNLExpressionRestrictions {
         } catch (final Throwable t) {
             return couldNotBeChecked(expression, t);
         }
+    }
+
+
+    /*
+     * Equivalent to the method above, but remembering the expressions already confirmed not to be a match. Any other
+     * result is never remembered, so in such case the expression will be checked again every time.
+     */
+    static boolean containsExternalAccessOutsideStringLiterals(
+            final IEngineConfiguration configuration, final String expression) {
+
+        final ICacheManager cacheManager = configuration.getCacheManager();
+        final ICache<ExpressionCacheKey,Object> cache = (cacheManager == null? null : cacheManager.getExpressionCache());
+        if (cache == null) {
+            return containsExternalAccessOutsideStringLiterals(expression);
+        }
+
+        final ExpressionCacheKey cacheKey = new ExpressionCacheKey(EXPRESSION_CACHE_TYPE_OGNL_STRING_LITERALS, expression);
+        final Object cached = cache.get(cacheKey);
+        if (cached instanceof ConfirmedExpression && ((ConfirmedExpression) cached).expression.equals(expression)) {
+            return false;
+        }
+
+        if (containsExternalAccessOutsideStringLiterals(expression)) {
+            return true;
+        }
+
+        cache.put(cacheKey, new ConfirmedExpression(expression));
+        return false;
+
     }
 
 
@@ -168,6 +203,19 @@ final class OGNLExpressionRestrictions {
                     TemplateEngine.threadIndex(), expression, (t == null ? " (structure exceeds the check limits)" : ""), t);
         }
         return true;
+    }
+
+
+
+    private static final class ConfirmedExpression {
+
+        private final String expression;
+
+        ConfirmedExpression(final String expression) {
+            super();
+            this.expression = expression;
+        }
+
     }
 
 

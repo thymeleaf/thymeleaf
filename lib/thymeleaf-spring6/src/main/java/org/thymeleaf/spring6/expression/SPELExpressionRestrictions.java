@@ -28,7 +28,11 @@ import org.springframework.expression.spel.SpelNode;
 import org.springframework.expression.spel.ast.StringLiteral;
 import org.springframework.expression.spel.standard.SpelExpression;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
+import org.thymeleaf.IEngineConfiguration;
 import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.cache.ExpressionCacheKey;
+import org.thymeleaf.cache.ICache;
+import org.thymeleaf.cache.ICacheManager;
 import org.thymeleaf.spring6.util.SpringStandardExpressionUtils;
 
 
@@ -47,6 +51,8 @@ import org.thymeleaf.spring6.util.SpringStandardExpressionUtils;
 final class SPELExpressionRestrictions {
 
     private static final Logger logger = LoggerFactory.getLogger(SPELExpressionRestrictions.class);
+
+    private static final String EXPRESSION_CACHE_TYPE_SPEL_STRING_LITERALS = "spelsl";
 
     // Limits on the structure of the checked expressions (outside string literals, which are only located
     // approximately for this), so that parsing them cannot exhaust the thread stack
@@ -76,6 +82,35 @@ final class SPELExpressionRestrictions {
         } catch (final Throwable t) {
             return couldNotBeChecked(spelExpression, t);
         }
+    }
+
+
+    /*
+     * Equivalent to the method above, but remembering the expressions already confirmed not to be a match. Any other
+     * result is never remembered, so in such case the expression will be checked again every time.
+     */
+    static boolean containsExternalAccessOutsideStringLiterals(
+            final IEngineConfiguration configuration, final SpelExpressionParser parser, final String spelExpression) {
+
+        final ICacheManager cacheManager = configuration.getCacheManager();
+        final ICache<ExpressionCacheKey,Object> cache = (cacheManager == null? null : cacheManager.getExpressionCache());
+        if (cache == null) {
+            return containsExternalAccessOutsideStringLiterals(parser, spelExpression);
+        }
+
+        final ExpressionCacheKey cacheKey = new ExpressionCacheKey(EXPRESSION_CACHE_TYPE_SPEL_STRING_LITERALS, spelExpression);
+        final Object cached = cache.get(cacheKey);
+        if (cached instanceof ConfirmedExpression && ((ConfirmedExpression) cached).expression.equals(spelExpression)) {
+            return false;
+        }
+
+        if (containsExternalAccessOutsideStringLiterals(parser, spelExpression)) {
+            return true;
+        }
+
+        cache.put(cacheKey, new ConfirmedExpression(spelExpression));
+        return false;
+
     }
 
 
@@ -124,6 +159,19 @@ final class SPELExpressionRestrictions {
                     TemplateEngine.threadIndex(), spelExpression, (t == null ? " (structure exceeds the check limits)" : ""), t);
         }
         return true;
+    }
+
+
+
+    private static final class ConfirmedExpression {
+
+        private final String expression;
+
+        ConfirmedExpression(final String expression) {
+            super();
+            this.expression = expression;
+        }
+
     }
 
 

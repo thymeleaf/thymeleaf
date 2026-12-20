@@ -250,7 +250,7 @@ public final class OGNLVariableExpressionEvaluator
 
         if (expContext.getRestrictExternalAccess()
                 && StandardExpressionUtils.containsExternalAccess(exp)
-                && OGNLExpressionRestrictions.containsExternalAccessOutsideStringLiterals(exp)) {
+                && OGNLExpressionRestrictions.containsExternalAccessOutsideStringLiterals(configuration, exp)) {
             throw new TemplateProcessingException(
                 "Instantiation of new objects and access to static classes or parameters is forbidden in this context");
         }
