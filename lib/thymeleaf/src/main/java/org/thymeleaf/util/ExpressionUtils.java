@@ -24,6 +24,7 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Proxy;
 import java.lang.reflect.Type;
@@ -465,6 +466,8 @@ public final class ExpressionUtils {
     private static final String RULE_ALLOWED_ONLY = "allowedOnly";
     private static final String RULE_BOOT_INTERNAL = "bootInternal";
     private static final String RULE_SERVER_TYPE = "serverType";
+    // Not all public fields could be read, so neither these rules nor their results can be cached
+    private static final String RULE_INCOMPLETE = "incomplete";
 
     static {
         final Set<String> jacksonMapperMethods =
@@ -736,7 +739,12 @@ public final class ExpressionUtils {
         if (cached != null) {
             return cached.booleanValue();
         }
-        final boolean result = computeMemberForbiddenForInstanceOfType(type, MEMBER_CALL_RULES.get(type), memberName);
+        final Map<String,Set<String>> rules = MEMBER_CALL_RULES.get(type);
+        final boolean result = computeMemberForbiddenForInstanceOfType(type, rules, memberName);
+        if (rules.containsKey(RULE_INCOMPLETE)) {
+            MEMBER_CALL_RULES.remove(type);
+            return result;
+        }
         if (results.size() < MAX_CACHED_MEMBER_RESULTS_PER_TYPE) {
             results.put(memberName, Boolean.valueOf(result));
         }
@@ -1061,6 +1069,30 @@ public final class ExpressionUtils {
     }
 
 
+    // Returns false if not all the public fields could be read
+    private static boolean addPublicFields(final Class<?> type, final List<Field> fields) {
+        try {
+            fields.addAll(Arrays.asList(type.getFields()));
+            return true;
+        } catch (final LinkageError e) {
+            // The type of a field is not available, which makes all the fields declared by the same class unreadable.
+            // Fields declared by other classes in the hierarchy can still be read, so they are obtained class by class
+            for (final Class<?> supertype : allSupertypes(type)) {
+                try {
+                    for (final Field field : supertype.getDeclaredFields()) {
+                        if (Modifier.isPublic(field.getModifiers())) {
+                            fields.add(field);
+                        }
+                    }
+                } catch (final LinkageError ignored) {
+                    // The fields of this class cannot be read by expressions either
+                }
+            }
+            return false;
+        }
+    }
+
+
     private static Map<String,Set<String>> computeMemberCallRules(final Class<?> type) {
 
         final Map<String,Set<String>> rules = new HashMap<>();
@@ -1096,7 +1128,11 @@ public final class ExpressionUtils {
                 blocked.add(method.getName());
             }
         }
-        for (final Field field : type.getFields()) {
+        final List<Field> fields = new ArrayList<>();
+        if (!addPublicFields(type, fields)) {
+            rules.put(RULE_INCOMPLETE, Collections.emptySet());
+        }
+        for (final Field field : fields) {
             Type fieldType;
             try {
                 fieldType = field.getGenericType();
