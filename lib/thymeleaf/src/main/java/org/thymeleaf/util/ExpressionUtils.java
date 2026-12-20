@@ -1028,6 +1028,16 @@ public final class ExpressionUtils {
         if (depth > 5 || type == null) {
             return false;
         }
+        try {
+            return computeReferencesBlockedReturnType(type, depth);
+        } catch (final TypeNotPresentException | LinkageError e) {
+            // Types that are not available cannot be one of the blocked ones
+            return false;
+        }
+    }
+
+
+    private static boolean computeReferencesBlockedReturnType(final Type type, final int depth) {
         if (type instanceof Class<?>) {
             Class<?> component = (Class<?>) type;
             while (component.isArray()) {

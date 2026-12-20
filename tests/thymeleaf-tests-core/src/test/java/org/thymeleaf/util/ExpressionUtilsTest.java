@@ -22,6 +22,11 @@ package org.thymeleaf.util;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -31,8 +36,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import javax.tools.ToolProvider;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.platform.commons.util.ClassLoaderUtils;
 import org.thymeleaf.TemplateEngine;
 
@@ -40,6 +48,9 @@ import static org.thymeleaf.util.ExpressionUtils.*;
 
 
 public final class ExpressionUtilsTest {
+
+    @TempDir
+    Path folder;
 
 
 
@@ -304,6 +315,40 @@ public final class ExpressionUtilsTest {
     }
 
 
+
+
+    @Test
+    public void methodsWithGenericTypesNotAvailableTest() throws Exception {
+        final Class<?> type = compile("org.whatever.X",
+                "public class %s {"
+                + " public static class NotAvailable { }"
+                + " public int getValue() { return 10; }"
+                + " public java.util.List<? extends NotAvailable> getValues() { return null; }"
+                + " public java.util.List<java.io.File> getFiles() { return null; }"
+                + " }");
+        Files.delete(this.folder.resolve("org/whatever/X$NotAvailable.class"));
+        final Object object = type.getDeclaredConstructor().newInstance();
+        Assertions.assertFalse(isMemberForbidden(object, "getValue"));
+        Assertions.assertFalse(isMemberForbidden(object, "getValues"));
+        Assertions.assertTrue(isMemberForbidden(object, "getFiles"));
+    }
+
+
+
+
+    private Class<?> compile(final String typeName, final String code) throws Exception {
+        final int packageEnd = typeName.lastIndexOf('.');
+        final String simpleName = typeName.substring(packageEnd + 1);
+        final Path source = this.folder.resolve(typeName.replace('.', '/') + ".java");
+        Files.createDirectories(source.getParent());
+        Files.write(source,
+                ("package " + typeName.substring(0, packageEnd) + "; " + String.format(code, simpleName))
+                        .getBytes(StandardCharsets.US_ASCII));
+        Assertions.assertEquals(0,
+                ToolProvider.getSystemJavaCompiler().run(null, null, null, "-proc:none", source.toString()));
+        return Class.forName(typeName, false,
+                new URLClassLoader(new URL[] { this.folder.toUri().toURL() }, getClass().getClassLoader()));
+    }
 
 
     static TestProxied createTestProxy() {
