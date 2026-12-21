@@ -127,71 +127,31 @@ public final class MessageExpression extends SimpleExpression {
         
         if (trimmedInput.endsWith(String.valueOf(PARAMS_END_CHAR))) {
             
-            boolean inLiteral = false;
-            int expLevel = 0;
-            int nestParLevel = 0;
-            
-            for (int i = trimmedInput.length() - 1; i >= 0; i--) {
-                
-                final char c = trimmedInput.charAt(i);
-                
-                if (expLevel == 0 && c == TextLiteralExpression.DELIMITER) {
-                    
-                    if (!TextLiteralExpression.isDelimiterEscaped(trimmedInput, i)) {
-                        inLiteral = !inLiteral;
-                    }
-                
-                } else if (!inLiteral && c == SimpleExpression.EXPRESSION_END_CHAR) {
-                    
-                    expLevel++;
-                    
-                } else if (expLevel > 0) {
-                    
-                    if (c == SimpleExpression.EXPRESSION_START_CHAR) {
-                        expLevel--;
-                    }
-                    
-                } else if (!inLiteral && c == PARAMS_END_CHAR) {
-                    
-                    nestParLevel++;
-                        
-                } else if (!inLiteral && c == PARAMS_START_CHAR) {
-                    
-                    nestParLevel--;
-                    
-                    if (nestParLevel < 0) {
-                        return null;
-                    }
-                    
-                    if (nestParLevel == 0) {
-                        
-                        if (i == 0) {
-                            return null;
-                        }
-                        
-                        final String base = trimmedInput.substring(0, i);
-                        final String parameters = trimmedInput.substring(i + 1, trimmedInput.length() - 1);
-
-                        final Expression baseExpr = parseDefaultAsLiteral(base);
-                        if (baseExpr == null) {
-                            return null;
-                        }
-                        
-                        final ExpressionSequence parametersExprSeq =
-                                ExpressionSequenceUtils.internalParseExpressionSequence(parameters);
-                        if (parametersExprSeq == null) {
-                            return null;
-                        }
-                        
-                        return new MessageExpression(baseExpr, parametersExprSeq);
-                        
-                    }
-                    
-                }
+            int parametersStart = ExpressionParsingUtil.findParametersStart(trimmedInput);
+            if (parametersStart < 0) {
+                // The key might contain quotes that do not delimit a literal
+                parametersStart = ExpressionParsingUtil.findParametersStart(trimmedInput, false);
             }
-            
-            return null;
-            
+            if (parametersStart <= 0) {
+                return null;
+            }
+
+            final String base = trimmedInput.substring(0, parametersStart);
+            final String parameters = trimmedInput.substring(parametersStart + 1, trimmedInput.length() - 1);
+
+            final Expression baseExpr = parseDefaultAsLiteral(base);
+            if (baseExpr == null) {
+                return null;
+            }
+
+            final ExpressionSequence parametersExprSeq =
+                    ExpressionSequenceUtils.internalParseExpressionSequence(parameters);
+            if (parametersExprSeq == null) {
+                return null;
+            }
+
+            return new MessageExpression(baseExpr, parametersExprSeq);
+
         }
             
         

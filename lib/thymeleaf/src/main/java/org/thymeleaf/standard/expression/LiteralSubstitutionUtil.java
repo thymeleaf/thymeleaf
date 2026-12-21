@@ -19,6 +19,8 @@
  */
 package org.thymeleaf.standard.expression;
 
+import java.util.Arrays;
+
 /**
  * 
  * @author Daniel Fern&aacute;ndez
@@ -223,6 +225,75 @@ final class LiteralSubstitutionUtil {
         return strBuilder.toString();
 
     }
+
+
+
+    /*
+     * Replaces the literal substitutions in the input with blanks, so that its structure can be scanned without
+     * considering any quotes, parentheses, etc. in them. All positions are kept.
+     */
+    static String blankLiteralSubstitutions(final String input) {
+
+        if (input.indexOf(LITERAL_SUBSTITUTION_DELIMITER) < 0) {
+            return input;
+        }
+
+        final char[] result = input.toCharArray();
+
+        int literalSubstitutionIndex = -1;
+        int expLevel = 0;
+        boolean inLiteral = false;
+
+        final int inputLen = input.length();
+        for (int i = 0; i < inputLen; i++) {
+
+            final char c = input.charAt(i);
+
+            if (expLevel > 0) {
+
+                if (c == SimpleExpression.EXPRESSION_START_CHAR) {
+                    expLevel++;
+                } else if (c == SimpleExpression.EXPRESSION_END_CHAR) {
+                    expLevel--;
+                }
+
+            } else if (inLiteral) {
+
+                if (c == TextLiteralExpression.DELIMITER && !TextLiteralExpression.isDelimiterEscaped(input, i)) {
+                    inLiteral = false;
+                }
+
+            } else if ((c == VariableExpression.SELECTOR ||
+                            c == SelectionVariableExpression.SELECTOR ||
+                            c == MessageExpression.SELECTOR ||
+                            c == LinkExpression.SELECTOR) &&
+                    (i + 1 < inputLen && input.charAt(i + 1) == SimpleExpression.EXPRESSION_START_CHAR)) {
+
+                expLevel = 1;
+                i++;
+
+            } else if (c == LITERAL_SUBSTITUTION_DELIMITER) {
+
+                if (literalSubstitutionIndex < 0) {
+                    literalSubstitutionIndex = i;
+                } else {
+                    Arrays.fill(result, literalSubstitutionIndex, i + 1, ' ');
+                    literalSubstitutionIndex = -1;
+                }
+
+            } else if (literalSubstitutionIndex < 0 &&
+                    c == TextLiteralExpression.DELIMITER && !TextLiteralExpression.isDelimiterEscaped(input, i)) {
+
+                inLiteral = true;
+
+            }
+
+        }
+
+        return new String(result);
+
+    }
+
 
 
 

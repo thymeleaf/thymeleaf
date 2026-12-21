@@ -132,77 +132,37 @@ public final class LinkExpression extends SimpleExpression {
         
         if (trimmedInput.endsWith(String.valueOf(PARAMS_END_CHAR))) {
             
-            boolean inLiteral = false;
-            int expLevel = 0;
-            int nestParLevel = 0;
-            
-            for (int i = trimmedInput.length() - 1; i >= 0; i--) {
-                
-                final char c = trimmedInput.charAt(i);
-                
-                if (expLevel == 0 && c == TextLiteralExpression.DELIMITER) {
-                    
-                    if (!TextLiteralExpression.isDelimiterEscaped(trimmedInput, i)) {
-                        inLiteral = !inLiteral;
-                    }
-                
-                } else if (!inLiteral && c == SimpleExpression.EXPRESSION_END_CHAR) {
-                    
-                    expLevel++;
-                    
-                } else if (expLevel > 0) {
-                    
-                    if (c == SimpleExpression.EXPRESSION_START_CHAR) {
-                        expLevel--;
-                    }
-                    
-                } else if (!inLiteral && c == PARAMS_END_CHAR) {
-                    
-                    nestParLevel++;
-                        
-                } else if (!inLiteral && c == PARAMS_START_CHAR) {
-                    
-                    nestParLevel--;
-                    
-                    if (nestParLevel < 0) {
-                        return null;
-                    }
-                    
-                    if (nestParLevel == 0) {
-                        
-                        if (i == 0) {
-                            // It was not a parameter specification, but a base URL surrounded by parentheses! 
-                            final Expression baseExpr = parseBaseDefaultAsLiteral(trimmedInput);
-                            if (baseExpr == null) {
-                                return null;
-                            }
-                            return new LinkExpression(baseExpr, null);
-                        }
-                        
-                        final String base = trimmedInput.substring(0, i).trim();
-                        final String parameters = trimmedInput.substring(i + 1, trimmedInput.length() - 1).trim();
-
-                        final Expression baseExpr = parseBaseDefaultAsLiteral(base);
-                        if (baseExpr == null) {
-                            return null;
-                        }
-                        
-                        final AssignationSequence parametersAssigSeq = 
-                                AssignationUtils.internalParseAssignationSequence(
-                                        parameters, true /* allow parameters without value or equals sign */);
-                        if (parametersAssigSeq == null) {
-                            return null;
-                        }
-                        
-                        return new LinkExpression(baseExpr, parametersAssigSeq);
-                        
-                    }
-                    
-                }
+            final int parametersStart = ExpressionParsingUtil.findParametersStart(trimmedInput);
+            if (parametersStart < 0) {
+                return null;
             }
 
-            return null;
-            
+            if (parametersStart == 0) {
+                // It was not a parameter specification, but a base URL surrounded by parentheses!
+                final Expression baseExpr = parseBaseDefaultAsLiteral(trimmedInput);
+                if (baseExpr == null) {
+                    return null;
+                }
+                return new LinkExpression(baseExpr, null);
+            }
+
+            final String base = trimmedInput.substring(0, parametersStart).trim();
+            final String parameters = trimmedInput.substring(parametersStart + 1, trimmedInput.length() - 1).trim();
+
+            final Expression baseExpr = parseBaseDefaultAsLiteral(base);
+            if (baseExpr == null) {
+                return null;
+            }
+
+            final AssignationSequence parametersAssigSeq =
+                    AssignationUtils.internalParseAssignationSequence(
+                            parameters, true /* allow parameters without value or equals sign */);
+            if (parametersAssigSeq == null) {
+                return null;
+            }
+
+            return new LinkExpression(baseExpr, parametersAssigSeq);
+
         }
 
         final Expression baseExpr = parseBaseDefaultAsLiteral(trimmedInput);

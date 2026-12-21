@@ -93,6 +93,36 @@ public class LinkMessageExpressionParsingTest {
 
 
     @Test
+    public void testMessageParametersWithLiteralSubstitutions() {
+        checkMessage("#{key(|it's|)}", "key", "it's");
+        checkMessage("#{key(|it's|, 'x')}", "key", "it's", "x");
+        checkMessage("#{key('x', |it's|)}", "key", "x", "it's");
+        checkMessage("#{key(|don't|, |won't|)}", "key", "don't", "won't");
+        checkMessage("#{key(|(a) it's|)}", "key", "(a) it's");
+        checkMessageRepresentations("#{key(|it's ${v}|, ${w})}", "key", "'it\\'s ' + ${v}", "${w}");
+        checkMessageRepresentations("#{key(|(${v}) it's|)}", "key", "('(' + ${v}) + ') it\\'s'");
+        checkMessageRepresentations("#{key(#{other(|it's|)})}", "key", "#{other('it\\'s')}");
+        checkMessageRepresentations("#{'a(b'(|it's|)}", "'a(b'", "'it\\'s'");
+        checkMessage("#{key(|(it's|, '|', |it's)|)}", "key", "(it's", "|", "it's)");
+        checkMessage("#{key(|a } it's|)}", "key", "a } it's");
+        checkMessageRepresentations("#{key(|${m['|']} it's|)}", "key", "${m['|']} + ' it\\'s'");
+    }
+
+
+    @Test
+    public void testMessageKeysWithQuotesOrVerticalBars() {
+        checkMessage("#{it's('x')}", "'it\\'s'", "x");
+        checkMessage("#{it's(|it's|)}", "'it\\'s'", "it's");
+        checkMessage("#{a|b('x')}", "'a|b'", "x");
+        checkMessage("#{a|b(|it's|)}", "'a|b'", "it's");
+        checkMessage("#{a|b|c('x')}", "'a|b|c'", "x");
+        checkMessage("#{a|b|c(|it's|)}", "'a|b|c'", "it's");
+        checkMessage("#{|it's|(|it's|)}", "'it\\'s'", "it's");
+        Assertions.assertEquals("#{'a|b'}", MessageExpression.parseMessageExpression("#{a|b}").getStringRepresentation());
+    }
+
+
+    @Test
     public void testLinkParametersWithNestedExpressions() {
         final LinkExpression expression = LinkExpression.parseLinkExpression("@{p(a=${\"it's (here)\"})}");
         Assertions.assertNotNull(expression);
@@ -107,6 +137,22 @@ public class LinkMessageExpressionParsingTest {
         checkLink("@{p(a='x\\'(')}", "p", "a", "x'(");
         checkLink("@{ p(a='x\\'(')}", "p", "a", "x'(");
         checkLink("@{  p(a='x\\'(')}", "p", "a", "x'(");
+    }
+
+
+    @Test
+    public void testLinkParametersWithLiteralSubstitutions() {
+        checkLink("@{p(a=|it's|)}", "p", "a", "it's");
+        checkLink("@{p(a=|(a) it's|)}", "p", "a", "(a) it's");
+        checkLink("@{p(a=|it's (|)}", "p", "a", "it's (");
+        checkLink("@{a|b(a=|x|)}", "'a|b'", "a", "x");
+        checkLink("@{a|b(a='|')}", "'a|b'", "a", "|");
+        checkLink("@{a|b(a='|)')}", "'a|b'", "a", "|)");
+        checkLink("@{a|b|c(a='x')}", "'a|b|c'", "a", "x");
+        checkLink("@{a|b|c(a=|it's|)}", "'a|b|c'", "a", "it's");
+        final LinkExpression expression = LinkExpression.parseLinkExpression("@{p(a='\\'', b=|it's|, c=${v})}");
+        Assertions.assertNotNull(expression);
+        Assertions.assertEquals("a='\\'',b='it\\'s',c=${v}", expression.getParameters().getStringRepresentation());
     }
 
 

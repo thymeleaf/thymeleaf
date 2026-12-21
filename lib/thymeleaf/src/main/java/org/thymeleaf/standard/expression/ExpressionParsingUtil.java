@@ -688,6 +688,71 @@ final class ExpressionParsingUtil {
 
 
 
+    /*
+     * Finds the parenthesis that starts the parameters of a message or link expression, given its content (which must
+     * end with the closing parenthesis). Returns -1 if there is none.
+     */
+    static int findParametersStart(final String input) {
+        // Quotes and parentheses in the text of literal substitutions (|...|) do not delimit anything
+        final int parametersStart =
+                findParametersStart(LiteralSubstitutionUtil.blankLiteralSubstitutions(input), true);
+        if (parametersStart >= 0) {
+            return parametersStart;
+        }
+        // Vertical bars might not delimit literal substitutions
+        return findParametersStart(input, true);
+    }
+
+
+    static int findParametersStart(final String input, final boolean considerLiterals) {
+
+        boolean inLiteral = false;
+        int expLevel = 0;
+        int nestParLevel = 0;
+
+        for (int i = input.length() - 1; i >= 0; i--) {
+
+            final char c = input.charAt(i);
+
+            if (considerLiterals && expLevel == 0 && c == TextLiteralExpression.DELIMITER) {
+
+                if (!TextLiteralExpression.isDelimiterEscaped(input, i)) {
+                    inLiteral = !inLiteral;
+                }
+
+            } else if (considerLiterals && !inLiteral && c == SimpleExpression.EXPRESSION_END_CHAR) {
+
+                expLevel++;
+
+            } else if (expLevel > 0) {
+
+                if (c == SimpleExpression.EXPRESSION_START_CHAR) {
+                    expLevel--;
+                }
+
+            } else if (!inLiteral && c == Expression.NESTING_END_CHAR) {
+
+                nestParLevel++;
+
+            } else if (!inLiteral && c == Expression.NESTING_START_CHAR) {
+
+                nestParLevel--;
+
+                if (nestParLevel == 0) {
+                    return i;
+                }
+
+            }
+
+        }
+
+        return -1;
+
+    }
+
+
+
+
     private ExpressionParsingUtil() {
         super();
     }
