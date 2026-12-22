@@ -85,18 +85,15 @@ of certain classes of injection, Thymeleaf applies three mechanisms:
   base infrastructure, plus a number of well-known third-party framework packages. This
   is explicitly **not an exhaustive filter**, but a helper that bans a set of the most
   obvious classes that could be misused.
-* A **member access restriction**, forbidding calls to the methods of a set of framework
-  infrastructure objects that expressions have no legitimate use for (such as the template
-  engine's configuration, application contexts and bean factories, Spring's conversion
-  services and type converters, expression parsers, view resolvers, web servers, data
-  sources and other data access, messaging, HTTP client and security services), including
-  some common application beans in Spring Boot applications, and to the methods
-  of request, response, session and servlet context objects that dispatch requests, read
-  request bodies, write responses or modify state. Thymeleaf's own expression utility
-  objects (such as `#conversions`, which is subject to its own rules) are not affected by
-  this restriction. This is also **not an exhaustive filter**. Both this restriction and the
-  class-access denylist also apply to static members reached through a class object (for
-  example, the result of `getClass()`), in the same way as to members called through an instance.
+* A **member access restriction**, forbidding access to the methods and properties of a
+  number of infrastructure objects that expressions have no legitimate use for (such as
+  the template engine's configuration or Spring's application contexts), and calls to some
+  of the methods of request, response, session and servlet context objects. Thymeleaf's
+  own expression utility objects (such as `#conversions`, which is subject to its own
+  rules) are not affected by this restriction. This is also **not an exhaustive filter**.
+  Both this restriction and the class-access denylist also apply to static members reached
+  through a class object (for example, the result of `getClass()`), in the same way as to
+  members called through an instance.
 * A **restricted expression evaluation mode**, applied automatically in specific
   contexts (preprocessing `__...__`, unescaped output `th:utext`, `th:on*` event
   handlers, arbitrary-name attribute creation, template/fragment names and fragment
@@ -104,8 +101,8 @@ of certain classes of injection, Thymeleaf applies three mechanisms:
   forbids object instantiation, static access (referencing classes by name, as in SpEL's
   `T(...)` or OGNL's `@...@` syntax), request-parameter access via `${param.*}`,
   bean access via `@beanName`, access to certain context-level utility objects, access to
-  variables and attributes whose names contain a dot (by convention reserved to web servers,
-  web frameworks and libraries), and access to the members of request, response, session
+  variables and attributes whose names contain a dot (commonly used by web servers, web
+  frameworks and libraries), and access to the members of request, response, session
   and servlet context objects and of the internal objects of a set of web servers and web
   frameworks (this set is **not exhaustive** either).
   These prohibitions apply to the expression syntax, to the objects that Thymeleaf itself makes
